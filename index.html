@@ -22,11 +22,11 @@
   .stat span{color:#5a6b73;font-size:13px}
   .grid{display:grid;grid-template-columns:1.4fr 1fr;gap:16px}
   @media(max-width:800px){.grid{grid-template-columns:1fr}}
-  .card{background:rgba(255,255,255,.86);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid #dfe6ea;border-radius:var(--radius);padding:16px;margin-bottom:16px;box-shadow:var(--shadow)}
+  .card{content-visibility:auto;contain-intrinsic-size:auto 320px;background:rgba(255,255,255,.86);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid #dfe6ea;border-radius:var(--radius);padding:16px;margin-bottom:16px;box-shadow:var(--shadow)}
   .card h2{margin:0 0 10px;font-size:18px}
   .map-wrap{background:#e8f1f6;border-radius:10px;padding:10px}
   svg{width:100%;height:auto;display:block}
-  .veh{display:flex;justify-content:space-between;gap:10px;padding:10px;border-bottom:1px solid #e6ebee;cursor:pointer}
+  .veh{display:flex;justify-content:space-between;gap:10px;padding:10px;border-bottom:1px solid #e6ebee;cursor:pointer;min-height:44px;align-items:center}
   .veh:last-child{border-bottom:0}
   .veh:hover,.veh.selected{background:#eef6fb}
   .veh b{font-size:15px}
@@ -57,7 +57,7 @@
 </head>
 <body>
 <header><div class="wrap">
-  <h1><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" style="vertical-align:-5px"><path d="M3 7h11v8H3zM14 10h4l3 3v2h-7z"/><circle cx="7" cy="17" r="1.8"/><circle cx="17" cy="17" r="1.8"/></svg> Xgo Fleet Tracker <span style="font-size:13px;font-weight:600;opacity:.85">v1.2</span></h1>
+  <h1><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" style="vertical-align:-5px"><path d="M3 7h11v8H3zM14 10h4l3 3v2h-7z"/><circle cx="7" cy="17" r="1.8"/><circle cx="17" cy="17" r="1.8"/></svg> Xgo Fleet Tracker <span style="font-size:13px;font-weight:600;opacity:.85">v1.3</span></h1>
   <p>Track your fleet, simply. See where your demo vehicles are, how they're travelling, and what needs attention — all in one clean view.</p>
   <span class="badge">DEMO DATA ONLY — no real GPS, no real vehicle tracking, no live data</span>
 </div></header>
@@ -120,7 +120,7 @@
       </div>
     </div>
   </div>
-  <p class="note">Xgo Fleet Tracker v1.2 — demo only. No real GPS, no real vehicle tracking, no live data, and no location of any real person or vehicle is shown or stored.</p>
+  <p class="note">Xgo Fleet Tracker v1.3 — demo only. No real GPS, no real vehicle tracking, no live data, and no location of any real person or vehicle is shown or stored.</p>
 </main>
 <footer>Privacy: this demo runs entirely in your browser &mdash; no account, no server, no location is sent or stored anywhere.<br>Built as an original Xgo demo inspired by fleet-tracking dashboards. No third-party branding, logos, text or assets copied. All vehicles, drivers, locations, trips and alerts are invented examples.</footer>
 <script>
@@ -149,10 +149,26 @@
   var POS=[
     {x:120,y:120},{x:320,y:280},{x:200,y:200},{x:560,y:120},{x:200,y:200},{x:340,y:280}
   ];
-  var running=true, tickCount=0;
-  var demoLogEl=null;
+  var running=true, tickCount=0, timer=null;
+  /* Perf v1.3: cache every DOM ref once at init — no getElementById /
+     querySelector in hot paths (tick, log, detail). */
+  var demoLogEl=document.getElementById('demoLog'),
+      statActiveEl=document.getElementById('statActive'),
+      statKmEl=document.getElementById('statKm'),
+      statFuelEl=document.getElementById('statFuel'),
+      statAlertsEl=document.getElementById('statAlerts'),
+      fleetListEl=document.getElementById('fleetList'),
+      pinsEl=document.getElementById('pins'),
+      routeEl=document.getElementById('route'),
+      tripRowsEl=document.getElementById('tripRows'),
+      alertsEl=document.getElementById('alerts'),
+      detailTitleEl=document.getElementById('detailTitle'),
+      detailDlEl=document.getElementById('detailDl'),
+      vehEls=[] /* row elements, index-aligned with VEHICLES */,
+      pinEls=[] /* {circle,num,label} per vehicle, built once */;
+  function setText(el,txt){ if(el && el.textContent!==txt) el.textContent=txt; }
   function logDemo(msg){
-    demoLogEl=document.getElementById('demoLog'); if(!demoLogEl) return;
+    if(!demoLogEl) return;
     var li=document.createElement('li');
     var tm=document.createElement('time'); tm.textContent=new Date().toLocaleTimeString('en-AU');
     var sp=document.createElement('span'); sp.textContent=msg;
@@ -162,53 +178,88 @@
   }
   function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
   function renderStats(){
-    var active=VEHICLES.filter(function(v){return v.status==='Active';}).length;
-    var km=VEHICLES.reduce(function(a,v){return a+v.km;},0);
-    var fuel=Math.round(km*0.11);
-    document.getElementById('statActive').textContent=active+' of 6';
-    document.getElementById('statKm').textContent=km+' km';
-    document.getElementById('statFuel').textContent=fuel+' L';
-    document.getElementById('statAlerts').textContent=ALERTS.length;
+    var active=0, km=0, i;
+    for(i=0;i<VEHICLES.length;i++){ if(VEHICLES[i].status==='Active') active++; km+=VEHICLES[i].km; }
+    setText(statActiveEl, active+' of 6');
+    setText(statKmEl, km+' km');
+    setText(statFuelEl, Math.round(km*0.11)+' L');
+    setText(statAlertsEl, String(ALERTS.length));
   }
   function renderFleet(){
-    var list=document.getElementById('fleetList'); list.innerHTML='';
+    /* Built once; one delegated click listener replaces 6 per-row listeners. */
+    var frag=document.createDocumentFragment();
+    vehEls=[];
     VEHICLES.forEach(function(v,i){
-      var div=document.createElement('div'); div.className='veh'; div.dataset.idx=i;
+      var div=document.createElement('div'); div.className='veh'; div.dataset.idx=i; div.tabIndex=0; div.setAttribute('role','button');
       div.innerHTML='<div><b></b><small></small><small></small></div><span class="pill '+v.status.toLowerCase()+'">'+v.status+'</span>';
       div.querySelector('b').textContent=v.name+' ('+v.id+')';
       var smalls=div.querySelectorAll('small');
       smalls[0].textContent='Driver: '+v.driver+' · '+v.speed+' km/h · Fuel '+v.fuel+'%';
       smalls[1].textContent=v.loc;
-      div.addEventListener('click',function(){showDetail(i);});
-      list.appendChild(div);
+      vehEls.push(div); frag.appendChild(div);
     });
+    fleetListEl.innerHTML=''; fleetListEl.appendChild(frag);
+  }
+  fleetListEl.addEventListener('click',function(e){
+    var row=e.target.closest?e.target.closest('.veh'):null;
+    if(row) showDetail(+row.dataset.idx);
+  });
+  fleetListEl.addEventListener('keydown',function(e){
+    if(e.key!=='Enter'&&e.key!==' ') return;
+    var row=e.target.closest?e.target.closest('.veh'):null;
+    if(row){ e.preventDefault(); showDetail(+row.dataset.idx); }
+  });
+  var PIN_COLOURS={Active:'#0b6e4f',Idle:'#b45309',Offline:'#b3261e'};
+  function buildPins(){
+    /* Pins are real SVG nodes built once; ticks only move cx/cy — no
+       innerHTML re-parse of the whole map every 4 seconds. */
+    if(!pinsEl) return;
+    var NS='http://www.w3.org/2000/svg', frag=document.createDocumentFragment();
+    pinEls=[];
+    VEHICLES.forEach(function(v,i){
+      var p=POS[i], g=document.createElementNS(NS,'g'),
+          c=document.createElementNS(NS,'circle'),
+          n=document.createElementNS(NS,'text'),
+          l=document.createElementNS(NS,'text');
+      c.setAttribute('cx',p.x); c.setAttribute('cy',p.y); c.setAttribute('r',12);
+      c.setAttribute('fill',PIN_COLOURS[v.status]||'#5a6b73');
+      n.setAttribute('x',p.x); n.setAttribute('y',p.y+4); n.setAttribute('fill','#fff');
+      n.setAttribute('font-size','11'); n.setAttribute('font-weight','700');
+      n.setAttribute('text-anchor','middle'); n.textContent=String(i+1);
+      l.setAttribute('x',p.x+16); l.setAttribute('y',p.y+4); l.setAttribute('font-size','12');
+      l.setAttribute('fill','#1c2b33'); l.textContent=v.name;
+      g.appendChild(c); g.appendChild(n); g.appendChild(l); frag.appendChild(g);
+      pinEls.push({circle:c,num:n,label:l});
+    });
+    pinsEl.innerHTML=''; pinsEl.appendChild(frag);
+    if(routeEl) routeEl.innerHTML='<path d="M120 120 L320 280 L560 120"/>';
   }
   function renderPins(){
-    var g=document.getElementById('pins'); if(!g) return;
-    var colours={Active:'#0b6e4f',Idle:'#b45309',Offline:'#b3261e'};
-    g.innerHTML=VEHICLES.map(function(v,i){
-      var p=POS[i];
-      return '<g><circle cx="'+p.x+'" cy="'+p.y+'" r="12" fill="'+colours[v.status]+'"/><text x="'+p.x+'" y="'+(p.y+4)+'" fill="#fff" font-size="11" font-weight="700" text-anchor="middle">'+(i+1)+'</text><text x="'+(p.x+16)+'" y="'+(p.y+4)+'" font-size="12" fill="#1c2b33">'+esc(v.name)+'</text></g>';
-    }).join('');
-    var route=document.getElementById('route');
-    if(route){ route.innerHTML='<path d="M120 120 L320 280 L560 120"/>'; }
+    var i,p,el;
+    for(i=0;i<pinEls.length;i++){
+      p=POS[i]; el=pinEls[i];
+      el.circle.setAttribute('cx',p.x); el.circle.setAttribute('cy',p.y);
+      el.num.setAttribute('x',p.x); el.num.setAttribute('y',p.y+4);
+      el.label.setAttribute('x',p.x+16); el.label.setAttribute('y',p.y+4);
+    }
   }
   function renderTrips(){
-    document.getElementById('tripRows').innerHTML=TRIPS.map(function(t){
+    /* Static demo data: render once at init, never rebuilt on ticks. */
+    tripRowsEl.innerHTML=TRIPS.map(function(t){
       return '<tr><td>'+esc(t[0])+'</td><td>'+esc(t[1])+'</td><td>'+esc(t[2])+'</td><td>'+esc(t[3])+'</td></tr>';
     }).join('');
   }
   function renderAlerts(){
-    document.getElementById('alerts').innerHTML=ALERTS.map(function(a){
+    alertsEl.innerHTML=ALERTS.map(function(a){
       return '<div class="alert '+a.cls+'">'+esc(a.text)+'</div>';
     }).join('');
   }
   function showDetail(i){
     var v=VEHICLES[i]; if(!v) return; logDemo('Viewed '+v.name+' ('+v.id+') — '+v.status+', '+v.speed+' km/h (demo).');
-    document.querySelectorAll('.veh').forEach(function(el){el.classList.remove('selected');});
-    var row=document.querySelector('.veh[data-idx="'+i+'"]'); if(row) row.classList.add('selected');
-    document.getElementById('detailTitle').textContent=v.name+' — '+v.id;
-    document.getElementById('detailDl').innerHTML=
+    vehEls.forEach(function(el){el.classList.remove('selected');});
+    if(vehEls[i]) vehEls[i].classList.add('selected');
+    setText(detailTitleEl, v.name+' — '+v.id);
+    detailDlEl.innerHTML=
       '<dt>Driver</dt><dd>'+esc(v.driver)+'</dd>'+
       '<dt>Status</dt><dd>'+esc(v.status)+'</dd>'+
       '<dt>Speed</dt><dd>'+v.speed+' km/h</dd>'+
@@ -218,7 +269,7 @@
       '<dt>Last trip (demo)</dt><dd>'+esc(v.lastTrip)+'</dd>';
   }
   function tick(){
-    if(!running) return;
+    if(!running || document.hidden) return;
     tickCount++;
     POS.forEach(function(p,i){
       p.x=Math.max(40,Math.min(760,p.x+(i%2?14:-10)));
@@ -231,9 +282,16 @@
   document.getElementById('pauseBtn').addEventListener('click',function(){running=false; logDemo('Simulation paused (demo).');});
   document.getElementById('resumeBtn').addEventListener('click',function(){running=true; logDemo('Simulation resumed (demo).');});
   document.getElementById('clearLogBtn').addEventListener('click',function(){ var el=document.getElementById('demoLog'); if(el) el.innerHTML=''; logDemo('Demo log cleared (demo).'); });
-  renderStats(); renderFleet(); renderPins(); renderTrips(); renderAlerts(); showDetail(0); logDemo('Demo log started — 6 demo vehicles, simulated positions only.');
+  function startTimer(){ if(timer===null && typeof setInterval==='function') timer=setInterval(tick,4000); }
+  function stopTimer(){ if(timer!==null){ clearInterval(timer); timer=null; } }
+  /* Perf v1.3: stop the simulation timer while the tab is hidden so a
+     background tab burns no CPU / battery; resume when visible again. */
+  document.addEventListener('visibilitychange',function(){
+    if(document.hidden) stopTimer(); else if(running) startTimer();
+  });
+  renderStats(); renderFleet(); buildPins(); renderPins(); renderTrips(); renderAlerts(); showDetail(0); logDemo('Demo log started — 6 demo vehicles, simulated positions only.');
   window.__fleet={vehicles:VEHICLES,tick:tick,showDetail:showDetail,isRunning:function(){return running;},logDemo:logDemo};
-  if(typeof setInterval==='function'){ setInterval(tick,4000); }
+  startTimer();
 })();
 </script>
 </body>
