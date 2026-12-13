@@ -36,6 +36,8 @@
   #mapOverlay g[data-idx]{pointer-events:auto;cursor:pointer}
   #mapOverlay text{paint-order:stroke;stroke:#fff;stroke-width:3px}
   .map-stack.map-drawn #gmapEmbed{display:none}
+  .map-loading{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:4;background:rgba(11,61,92,.92);color:#fff;font-size:13px;font-weight:600;padding:6px 12px;border-radius:999px;pointer-events:none;box-shadow:0 2px 8px rgba(0,0,0,.25);white-space:nowrap}
+  .map-loading[hidden]{display:none}
   [data-theme="dark"] .map-wrap{background:#1a2f3a}
   svg{width:100%;height:auto;display:block}
   .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin:10px 0 0}
@@ -106,6 +108,30 @@
     .bar-row{grid-template-columns:96px 1fr 44px}
     .map-label{display:none}
   }
+
+  /* Postal Tracker (demo) */
+  .postal-summary{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+  .postal-summary .chip{cursor:default}
+  .parcel{display:flex;justify-content:space-between;gap:10px;padding:10px;border-bottom:1px solid var(--line2);cursor:pointer;min-height:44px;align-items:center}
+  .parcel:last-child{border-bottom:0}
+  .parcel:hover,.parcel.selected{background:#eef6fb}
+  [data-theme="dark"] .parcel:hover,[data-theme="dark"] .parcel.selected{background:#1d3542}
+  .parcel b{font-size:15px}
+  .parcel small{color:var(--muted);display:block}
+  .pill.in-transit{background:#123f2a;color:#7fe0a8}
+  .pill.out-for-delivery{background:#4a3200;color:#ffcf5c}
+  .pill.delivered{background:#0b3d5c;color:#bfe3f2}
+  .timeline{list-style:none;margin:10px 0 0;padding:0}
+  .timeline li{position:relative;padding:0 0 14px 28px;font-size:14px}
+  .timeline li:last-child{padding-bottom:0}
+  .timeline li::before{content:"";position:absolute;left:7px;top:20px;bottom:0;width:2px;background:var(--line)}
+  .timeline li:last-child::before{display:none}
+  .timeline .dot{position:absolute;left:0;top:2px;width:16px;height:16px;border-radius:50%;background:var(--line);border:2px solid var(--card)}
+  .timeline li.done .dot{background:var(--accent)}
+  .timeline li.current .dot{background:#e8b64c;box-shadow:0 0 0 3px rgba(232,182,76,.35)}
+  .timeline li.pending{opacity:.6}
+  .timeline b{display:block}
+  .timeline small{color:var(--muted)}
   @media print{.head-actions,.controls,#pauseBtn,#resumeBtn,#clearLogBtn{display:none!important}}
 </style>
 </head>
@@ -178,20 +204,22 @@
               <text x="530" y="142">Riverside Park</text><text x="70" y="292">Demo Park</text>
             </g>
           </svg>
-          <iframe id="gmapEmbed" title="Google Maps — Coolum Beach, Sunshine Coast (demo background)" src="https://maps.google.com/maps?q=Coolum%20Beach%2C%20Queensland%2C%20Australia&amp;t=&amp;z=13&amp;ie=UTF8&amp;iwloc=&amp;output=embed" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>
+          <iframe id="gmapEmbed" title="Google Maps — Coolum Beach, Sunshine Coast (demo background)" src="https://maps.google.com/maps?q=Coolum%20Beach%2C%20Queensland%2C%20Australia&amp;t=&amp;z=13&amp;ie=UTF8&amp;iwloc=&amp;output=embed" loading="eager" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>
           <svg id="mapOverlay" viewBox="0 0 800 420" role="img" aria-label="Demo vehicle pins over the map">
             <g id="depotMark"><rect x="188" y="188" width="24" height="24" rx="4" fill="#0b3d5c"/><text x="200" y="204" fill="#fff" font-size="12" font-weight="700" text-anchor="middle">D</text><text x="216" y="204" font-size="12" fill="#1c2b33" style="paint-order:stroke;stroke:#fff;stroke-width:3px">Depot (demo)</text></g>
             <g id="pins"></g>
             <g id="route" stroke="#0b6e4f" stroke-width="3" fill="none" stroke-dasharray="6 4"></g>
           </svg>
+          <div class="map-loading" id="mapLoading" role="status">Loading Google Maps…</div>
           </div>
         </div>
         <p class="legend"><span><i style="background:#0b6e4f"></i>Active</span><span><i style="background:#b45309"></i>Idle</span><span><i style="background:#b3261e"></i>Offline</span><span>■ Depot (demo)</span><span>– – Simulated route</span></p>
-        <p class="note">Map background is live Google Maps (Coolum Beach, Sunshine Coast) — no API key needed. Pins move on a simulated route every few seconds. Click a pin to select that vehicle. These are invented positions — they are not the real location of any person or vehicle. If Google Maps does not load (offline), the app falls back to the drawn demo map; use the "Use drawn map / Use Google Maps" button to switch.</p>
+        <p class="note">Map background is live Google Maps (Coolum Beach, Sunshine Coast) — no API key needed. Pins move on a simulated route every few seconds. Click a pin to select that vehicle. These are invented positions — they are not the real location of any person or vehicle. If Google Maps really can't load (offline), the app falls back to the drawn demo map after 15 seconds — use the "Retry Google Maps" button or the "Use Google Maps" button to try again.</p>
         <div class="controls">
           <label><input type="checkbox" id="routeToggle" checked> Show route</label>
           <label><input type="checkbox" id="labelsToggle" checked> Show street labels</label>
           <button id="mapSourceBtn" class="secondary" type="button">Use drawn map</button>
+          <button id="mapRetryBtn" class="secondary" type="button" hidden>Retry Google Maps</button>
         </div>
       </div>
       <div class="card">
@@ -252,6 +280,34 @@
         <p class="note" style="margin:6px 0 8px">Demo log &middot; simulated entries only &mdash; invented fleet events, not real tracking. Newest first, kept to the latest 8.</p>
         <ul class="demo-log" id="demoLog" aria-live="polite"></ul>
       </div>
+    </div>
+  </div>
+  <div class="card" id="postalCard">
+    <h2>Postal Tracker — demo</h2>
+    <p class="note" style="margin-top:0"><span class="badge">DEMO — no real carrier, no real tracking, no Australia Post / carrier API</span><br>Track several demo parcels at once. Enter any tracking number to add a demo parcel, or pick one below. All parcels, dates and locations are invented demo examples — nothing here is a real parcel.</p>
+    <div class="postal-summary" id="postalSummary" aria-live="polite"></div>
+    <div class="search-row">
+      <input type="search" id="postalSearchInput" placeholder="Enter a tracking number… (demo only)" aria-label="Tracking number">
+      <select id="postalStatusFilter" aria-label="Filter parcels by status"><option value="All">All statuses</option><option value="In transit">In transit</option><option value="Out for delivery">Out for delivery</option><option value="Delivered">Delivered</option></select>
+      <button id="postalTrackBtn" type="button">Track parcel</button>
+    </div>
+    <div class="chips" id="postalStatusChips" role="group" aria-label="Filter parcels by status">
+      <button type="button" class="chip" data-postal-status="All" aria-pressed="true">All</button>
+      <button type="button" class="chip" data-postal-status="In transit" aria-pressed="false">In transit</button>
+      <button type="button" class="chip" data-postal-status="Out for delivery" aria-pressed="false">Out for delivery</button>
+      <button type="button" class="chip" data-postal-status="Delivered" aria-pressed="false">Delivered</button>
+    </div>
+    <div id="postalList"></div>
+    <p class="empty" id="postalEmpty" hidden>No demo parcels match your search or filter.</p>
+    <div id="postalDetail" style="margin-top:12px;border-top:1px solid var(--line2);padding-top:12px">
+      <h3 id="postalDetailTitle" style="margin:0 0 4px;font-size:16px">Parcel detail</h3>
+      <p class="note" id="postalDetailMeta" style="margin:0 0 6px">Pick a parcel above to see its demo timeline.</p>
+      <ol class="timeline" id="postalTimeline"></ol>
+      <div class="controls" style="margin-top:10px">
+        <button id="postalCopyBtn" class="secondary" type="button">Copy tracking number</button>
+        <button id="postalRemoveBtn" class="secondary" type="button">Remove this parcel</button>
+      </div>
+      <p class="note" id="postalCopyMsg" aria-live="polite"></p>
     </div>
   </div>
   <p class="note">Xgo Fleet Tracker v100.0 — demo only. No real GPS, no real vehicle tracking, no live data, and no location of any real person or vehicle is shown or stored.</p>
@@ -478,20 +534,196 @@
     state.theme='light'; state.units='km'; state.q=''; state.status='All'; state.sort='name'; state.tripVehicle='All'; state.tripSort='dist-desc'; state.alertFilter='Open';
     ALERTS=JSON.parse(JSON.stringify(INITIAL_ALERTS));
     var si=document.getElementById('searchInput'); if(si) si.value='';
-    applyTheme(); applyUnits(); resetSimulation(); renderAlerts(); renderTrips(); logDemo('Demo data reset (demo).');
+    applyTheme(); applyUnits(); resetSimulation(); resetPostal(); renderAlerts(); renderTrips(); logDemo('Demo data reset (demo).');
   });
   document.addEventListener('visibilitychange',function(){ if(document.hidden) stopTimer(); else if(running) startTimer(); });
   /* Trip vehicle filter options */
   (function(){ var sel=document.getElementById('tripVehicle'); TRIPS.forEach(function(t){ var o=document.createElement('option'); o.value=t.vehicle; o.textContent=t.vehicle; sel.appendChild(o); }); })();
-  /* Google Maps background with drawn-map fallback */
-  var mapSource='google', gmapLoaded=false;
+  /* Postal Tracker — demo only. Multiple deliveries at once.
+     No real carrier, no real tracking, no Australia Post / carrier API, no fetch/XHR/WebSocket.
+     All tracking numbers, parcels, dates and locations are invented demo examples. */
+  var POSTAL_STATUSES=['In transit','Out for delivery','Delivered'];
+  function postalSteps(status,route){
+    /* route: [labelCreated, pickedUp, inTransit, outForDelivery, delivered] as [date, loc, note] */
+    var labels=['Label created','Picked up','In transit','Out for delivery','Delivered'];
+    var upto=status==='Delivered'?5:status==='Out for delivery'?3:2; /* Delivered: all 5 steps done, no current step */
+    return labels.map(function(label,i){
+      var r=route[i]||['—','—',''];
+      return {label:label,date:r[0],loc:r[1],note:r[2],state:i<upto?'done':i===upto?'current':'pending'};
+    });
+  }
+  var INITIAL_PARCELS=[
+    {id:'XGO-DEMO-1001',label:'Demo gift box',from:'Coolum, QLD',to:'Brisbane, QLD',status:'In transit',steps:postalSteps('In transit',[
+      ['Thu 10 Dec 2026, 9:00am','Coolum, QLD','Demo label created'],
+      ['Thu 10 Dec 2026, 2:15pm','Coolum, QLD','Picked up from demo sender'],
+      ['Fri 11 Dec 2026, 8:30am','Coolum depot, QLD','Departed Coolum depot — on its way to Brisbane'],
+      ['—','Brisbane, QLD','Not yet out for delivery'],
+      ['—','Brisbane, QLD','Not yet delivered']])},
+    {id:'XGO-DEMO-1002',label:'Demo book parcel',from:'Brisbane, QLD',to:'Coolum, QLD',status:'Out for delivery',steps:postalSteps('Out for delivery',[
+      ['Wed 9 Dec 2026, 10:00am','Brisbane, QLD','Demo label created'],
+      ['Wed 9 Dec 2026, 3:40pm','Brisbane, QLD','Picked up from demo sender'],
+      ['Thu 10 Dec 2026, 7:20am','Brisbane depot, QLD','Departed Brisbane depot'],
+      ['Sun 13 Dec 2026, 8:05am','Coolum, QLD','Out for delivery — demo courier has it now'],
+      ['—','Coolum, QLD','Not yet delivered']])},
+    {id:'XGO-DEMO-1003',label:'Demo spare part',from:'Maroochydore, QLD',to:'Coolum, QLD',status:'Delivered',steps:postalSteps('Delivered',[
+      ['Mon 7 Dec 2026, 11:00am','Maroochydore, QLD','Demo label created'],
+      ['Mon 7 Dec 2026, 1:30pm','Maroochydore, QLD','Picked up from demo sender'],
+      ['Tue 8 Dec 2026, 9:10am','Maroochydore depot, QLD','Departed Maroochydore depot'],
+      ['Fri 11 Dec 2026, 8:45am','Coolum, QLD','Out for delivery'],
+      ['Fri 11 Dec 2026, 12:20pm','Coolum, QLD','Delivered — left in a safe place (demo)']])}
+  ];
+  var PARCELS=JSON.parse(JSON.stringify(INITIAL_PARCELS));
+  var postalState={q:'',status:'All',selected:'XGO-DEMO-1001'};
+  var postalListEl=document.getElementById('postalList'),postalEmptyEl=document.getElementById('postalEmpty'),
+      postalSummaryEl=document.getElementById('postalSummary'),postalDetailTitleEl=document.getElementById('postalDetailTitle'),
+      postalDetailMetaEl=document.getElementById('postalDetailMeta'),postalTimelineEl=document.getElementById('postalTimeline'),
+      postalCopyMsgEl=document.getElementById('postalCopyMsg'),postalSearchEl=document.getElementById('postalSearchInput');
+  function postalStatusClass(st){ return st==='Delivered'?'delivered':st==='Out for delivery'?'out-for-delivery':'in-transit'; }
+  function postalCounts(){ var c={total:PARCELS.length,'In transit':0,'Out for delivery':0,'Delivered':0}; PARCELS.forEach(function(p){ if(c[p.status]!=null) c[p.status]++; }); return c; }
+  function renderPostalSummary(){
+    var c=postalCounts();
+    if(!postalSummaryEl) return;
+    postalSummaryEl.innerHTML='';
+    [['All',c.total],['In transit',c['In transit']],['Out for delivery',c['Out for delivery']],['Delivered',c['Delivered']]].forEach(function(pair){
+      var chip=document.createElement('button'); chip.type='button'; chip.className='chip'; chip.dataset.postalStatus=pair[0];
+      chip.setAttribute('aria-pressed',String(postalState.status===pair[0]));
+      chip.textContent=pair[0]+' ('+pair[1]+')';
+      chip.addEventListener('click',function(){ postalState.status=pair[0]; var sel=document.getElementById('postalStatusFilter'); if(sel) sel.value=pair[0]; renderPostal(); });
+      postalSummaryEl.appendChild(chip);
+    });
+  }
+  function filteredParcels(){
+    var q=postalState.q.trim().toLowerCase();
+    return PARCELS.filter(function(p){
+      if(postalState.status!=='All' && p.status!==postalState.status) return false;
+      if(q && (p.id+' '+p.label+' '+p.from+' '+p.to).toLowerCase().indexOf(q)===-1) return false;
+      return true;
+    });
+  }
+  function renderPostalList(){
+    var list=filteredParcels(); postalListEl.innerHTML='';
+    list.forEach(function(p){
+      var div=document.createElement('div'); div.className='parcel'+(postalState.selected===p.id?' selected':''); div.dataset.id=p.id; div.tabIndex=0; div.setAttribute('role','button'); div.setAttribute('aria-label','Parcel '+p.id+', '+p.status);
+      var left=document.createElement('div'); left.style.minWidth='0';
+      var b=document.createElement('b'); b.textContent=p.id+' — '+p.label;
+      var s1=document.createElement('small'); s1.textContent=p.from+' → '+p.to;
+      var s2=document.createElement('small'); s2.textContent='Last update: '+postalLastUpdate(p);
+      left.appendChild(b); left.appendChild(s1); left.appendChild(s2);
+      var pill=document.createElement('span'); pill.className='pill '+postalStatusClass(p.status); pill.textContent=p.status;
+      div.appendChild(left); div.appendChild(pill); postalListEl.appendChild(div);
+    });
+    postalEmptyEl.hidden=list.length!==0;
+  }
+  function postalLastUpdate(p){ for(var i=p.steps.length-1;i>=0;i--){ if(p.steps[i].state!=='pending' && p.steps[i].date!=='—') return p.steps[i].label+' · '+p.steps[i].date+' · '+p.steps[i].loc; } return 'No updates yet (demo)'; }
+  function renderPostalDetail(){
+    var p=PARCELS.find(function(x){return x.id===postalState.selected;});
+    if(!p){ setText(postalDetailTitleEl,'Parcel detail'); setText(postalDetailMetaEl,'Pick a parcel above to see its demo timeline.'); postalTimelineEl.innerHTML=''; return; }
+    setText(postalDetailTitleEl,p.id+' — '+p.label);
+    setText(postalDetailMetaEl,p.from+' → '+p.to+' · Status: '+p.status+' · Demo only — not a real parcel.');
+    postalTimelineEl.innerHTML='';
+    p.steps.forEach(function(st){
+      var li=document.createElement('li'); li.className=st.state;
+      var dot=document.createElement('span'); dot.className='dot'; dot.setAttribute('aria-hidden','true');
+      var b=document.createElement('b'); b.textContent=st.label+(st.state==='current'?' — current step (demo)':'');
+      var sm=document.createElement('small'); sm.textContent=st.date+' · '+st.loc+(st.note?' — '+st.note:'');
+      li.appendChild(dot); li.appendChild(b); li.appendChild(sm); postalTimelineEl.appendChild(li);
+    });
+  }
+  function renderPostal(){ renderPostalSummary(); renderPostalList(); renderPostalDetail();
+    document.querySelectorAll('#postalStatusChips .chip').forEach(function(c){ c.setAttribute('aria-pressed',String(postalState.status===c.dataset.postalStatus)); }); }
+  function normaliseTracking(v){ return String(v||'').trim().toUpperCase().replace(/\s+/g,''); }
+  function makeDemoParcel(id){
+    return {id:id,label:'Demo parcel',from:'Coolum, QLD',to:'Brisbane, QLD',status:'In transit',steps:postalSteps('In transit',[
+      ['Sun 13 Dec 2026, 9:00am','Coolum, QLD','Demo label created'],
+      ['Sun 13 Dec 2026, 2:00pm','Coolum, QLD','Picked up from demo sender'],
+      ['Sun 13 Dec 2026, 6:30pm','Coolum depot, QLD','Departed Coolum depot — on its way to Brisbane'],
+      ['—','Brisbane, QLD','Not yet out for delivery'],
+      ['—','Brisbane, QLD','Not yet delivered']])};
+  }
+  function trackPostal(raw){
+    var id=normaliseTracking(raw);
+    if(!id){ setText(postalCopyMsgEl,'Enter a tracking number first (demo only).'); return null; }
+    var existing=PARCELS.find(function(p){return p.id===id;});
+    if(existing){ postalState.selected=id; postalState.q=''; if(postalSearchEl) postalSearchEl.value=''; renderPostal(); logDemo('Tracked demo parcel '+id+' — '+existing.status+' (demo).'); return existing; }
+    var created=makeDemoParcel(id); PARCELS.push(created); postalState.selected=id; postalState.q=''; if(postalSearchEl) postalSearchEl.value='';
+    renderPostal(); logDemo('Added demo parcel '+id+' — In transit (demo).'); return created;
+  }
+  function removePostal(id){
+    var i=PARCELS.findIndex(function(p){return p.id===id;}); if(i<0) return false;
+    PARCELS.splice(i,1); if(postalState.selected===id) postalState.selected=PARCELS.length?PARCELS[0].id:null;
+    renderPostal(); logDemo('Removed demo parcel '+id+' (demo).'); return true;
+  }
+  function resetPostal(){ PARCELS=JSON.parse(JSON.stringify(INITIAL_PARCELS)); postalState={q:'',status:'All',selected:'XGO-DEMO-1001'}; if(postalSearchEl) postalSearchEl.value=''; var sel=document.getElementById('postalStatusFilter'); if(sel) sel.value='All'; renderPostal(); }
+  postalListEl.addEventListener('click',function(e){ var row=e.target.closest?e.target.closest('.parcel'):null; if(row){ postalState.selected=row.dataset.id; renderPostal(); } });
+  postalListEl.addEventListener('keydown',function(e){ if(e.key!=='Enter'&&e.key!==' ') return; var row=e.target.closest?e.target.closest('.parcel'):null; if(row){ e.preventDefault(); postalState.selected=row.dataset.id; renderPostal(); } });
+  document.getElementById('postalTrackBtn').addEventListener('click',function(){ trackPostal(postalSearchEl.value); });
+  postalSearchEl.addEventListener('keydown',function(e){ if(e.key==='Enter'){ e.preventDefault(); trackPostal(e.target.value); } if(e.key==='Escape'){ e.target.value=''; postalState.q=''; renderPostal(); } });
+  postalSearchEl.addEventListener('input',function(e){ postalState.q=e.target.value; renderPostalList(); });
+  document.getElementById('postalStatusFilter').addEventListener('change',function(e){ postalState.status=e.target.value; renderPostal(); });
+  document.getElementById('postalStatusChips').addEventListener('click',function(e){ var b=e.target.closest?e.target.closest('.chip'):null; if(!b) return; postalState.status=b.dataset.postalStatus; var sel=document.getElementById('postalStatusFilter'); if(sel) sel.value=postalState.status; renderPostal(); });
+  document.getElementById('postalCopyBtn').addEventListener('click',function(){
+    var p=PARCELS.find(function(x){return x.id===postalState.selected;}); if(!p){ setText(postalCopyMsgEl,'Pick a parcel first.'); return; }
+    setText(postalCopyMsgEl,'Tracking number '+p.id+' copied (demo).');
+    try{ if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(p.id).catch(function(){}); }catch(e){}
+    window.__postalLastCopied=p.id;
+  });
+  document.getElementById('postalRemoveBtn').addEventListener('click',function(){
+    if(!postalState.selected){ setText(postalCopyMsgEl,'Pick a parcel first.'); return; }
+    var id=postalState.selected; if(removePostal(id)) setText(postalCopyMsgEl,'Removed demo parcel '+id+'.');
+  });
+  /* Google Maps background with drawn-map fallback.
+     The embed URL is correct — opening it directly shows "must be used in an iframe", which is expected.
+     Old behaviour fell back to the drawn map after 6s whenever the iframe load event had not fired,
+     which happens on slow connections and in in-app file previews. New behaviour: wait 15s, and
+     only fall back when a real reachability probe to Google Maps tiles also fails. If Google is
+     reachable the iframe is just slow, so keep showing Google; only give up after 45s total. */
+  var mapSource='google', gmapLoaded=false, gmapFailed=false, gmapReachable=null, gmapWaited=0;
   var gmapEl=document.getElementById('gmapEmbed'), mapStack=document.getElementById('mapStack'), mapSourceBtn=document.getElementById('mapSourceBtn');
-  function setMapSource(src){ mapSource=src; if(mapStack) mapStack.classList.toggle('map-drawn', src==='drawn'); if(mapSourceBtn) mapSourceBtn.textContent=src==='drawn'?'Use Google Maps':'Use drawn map'; }
-  if(gmapEl){ gmapEl.addEventListener('load',function(){ gmapLoaded=true; }); setTimeout(function(){ if(!gmapLoaded && mapSource==='google'){ setMapSource('drawn'); logDemo('Google Maps did not load — switched to drawn demo map (demo).'); } },6000); }
+  var mapLoadingEl=document.getElementById('mapLoading'), mapRetryBtn=document.getElementById('mapRetryBtn'), gmapFallbackTimer=null;
+  var GMAP_SRC=gmapEl?gmapEl.getAttribute('src'):'';
+  function showMapLoading(show){ if(mapLoadingEl) mapLoadingEl.hidden=!(show&&mapSource==='google'&&!gmapLoaded); }
+  function showMapRetry(show){ if(mapRetryBtn) mapRetryBtn.hidden=!show; }
+  function probeGoogleMaps(){ /* Real check: load one tiny Google Maps tile image (cross-origin image load works without CORS). */
+    gmapReachable=null; var img=new Image(), done=false;
+    function finish(ok){ if(done) return; done=true; gmapReachable=ok; }
+    img.onload=function(){ finish(true); }; img.onerror=function(){ finish(false); };
+    setTimeout(function(){ finish(false); },8000);
+    img.src='https://mt1.google.com/vt/lyrs=m&x=1&y=1&z=1';
+  }
+  function armFallbackTimer(ms){
+    if(gmapFallbackTimer) clearTimeout(gmapFallbackTimer);
+    gmapWaited+=ms;
+    gmapFallbackTimer=setTimeout(function(){
+      if(gmapLoaded||mapSource!=='google') return;
+      if(gmapReachable===false){ fallBackToDrawn('Google Maps could not be reached — switched to drawn demo map (demo).'); return; }
+      if(gmapWaited>=45000){ fallBackToDrawn('Google Maps did not load in 45 seconds — switched to drawn demo map (demo).'); return; }
+      if(gmapReachable===true){ logDemo('Google Maps is taking a while — still trying (demo).'); armFallbackTimer(15000); return; }
+      armFallbackTimer(15000); /* Probe still undecided on a very slow network: give it another window. */
+    },ms);
+  }
+  function fallBackToDrawn(msg){ gmapFailed=true; setMapSource('drawn'); showMapRetry(true); showMapLoading(false); logDemo(msg); }
+  function onGmapLoad(){ gmapLoaded=true; gmapFailed=false; showMapLoading(false); showMapRetry(false); if(gmapFallbackTimer) clearTimeout(gmapFallbackTimer); }
+  function onGmapError(){ gmapFailed=true; }
+  function reloadGmap(){ /* Fresh attempt: swap in a brand-new iframe so the embed really reloads. */
+    if(!gmapEl) return;
+    var fresh=gmapEl.cloneNode(false); fresh.setAttribute('loading','eager');
+    fresh.addEventListener('load',onGmapLoad); fresh.addEventListener('error',onGmapError);
+    gmapEl.parentNode.replaceChild(fresh,gmapEl); gmapEl=fresh;
+    gmapLoaded=false; gmapFailed=false; gmapWaited=0;
+    showMapRetry(false); showMapLoading(true); probeGoogleMaps(); armFallbackTimer(15000);
+  }
+  function setMapSource(src){
+    mapSource=src; if(mapStack) mapStack.classList.toggle('map-drawn', src==='drawn'); if(mapSourceBtn) mapSourceBtn.textContent=src==='drawn'?'Use Google Maps':'Use drawn map';
+    if(src==='google'){ showMapRetry(false); if(!gmapLoaded) reloadGmap(); else showMapLoading(false); }
+    else { showMapLoading(false); if(gmapFailed) showMapRetry(true); }
+  }
+  if(gmapEl){ gmapEl.addEventListener('load',onGmapLoad); gmapEl.addEventListener('error',onGmapError); showMapLoading(true); probeGoogleMaps(); armFallbackTimer(15000); }
   if(mapSourceBtn) mapSourceBtn.addEventListener('click',function(){ setMapSource(mapSource==='google'?'drawn':'google'); logDemo('Map background set to '+(mapSource==='google'?'Google Maps':'drawn demo map')+' (demo).'); });
+  if(mapRetryBtn) mapRetryBtn.addEventListener('click',function(){ setMapSource('google'); logDemo('Retrying Google Maps (demo).'); });
   applyTheme();
-  renderStats(); renderFleet(); buildPins(); renderPins(); renderTrips(); renderAlerts(); renderCharts(); showDetail(0); logDemo('Demo log started — 6 demo vehicles, simulated positions only.');
-  window.__fleet={vehicles:VEHICLES,tick:tick,showDetail:showDetail,isRunning:function(){return running;},logDemo:logDemo,state:state,alerts:ALERTS,trips:TRIPS,resetSimulation:resetSimulation,toggleAlert:toggleAlert,tripsCSV:tripsCSV,filteredVehicles:filteredVehicles,filteredTrips:filteredTrips,version:'100.0',mapSource:function(){return mapSource;},setMapSource:setMapSource};
+  renderStats(); renderFleet(); buildPins(); renderPins(); renderTrips(); renderAlerts(); renderCharts(); renderPostal(); showDetail(0); logDemo('Demo log started — 6 demo vehicles, simulated positions only.');
+  window.__fleet={vehicles:VEHICLES,tick:tick,showDetail:showDetail,isRunning:function(){return running;},logDemo:logDemo,state:state,alerts:ALERTS,trips:TRIPS,resetSimulation:resetSimulation,toggleAlert:toggleAlert,tripsCSV:tripsCSV,filteredVehicles:filteredVehicles,filteredTrips:filteredTrips,version:'100.0',mapSource:function(){return mapSource;},setMapSource:setMapSource,mapRetry:reloadGmap,mapLoaded:function(){return gmapLoaded;},mapFailed:function(){return gmapFailed;},mapState:function(){return {source:mapSource,loaded:gmapLoaded,failed:gmapFailed,reachable:gmapReachable};},postal:{parcels:function(){return PARCELS;},counts:postalCounts,track:trackPostal,remove:removePostal,reset:resetPostal,filtered:filteredParcels,selected:function(){return postalState.selected;},setStatus:function(v){postalState.status=v; renderPostal();}}};
+  window.__postal={parcels:function(){return PARCELS;},counts:postalCounts,track:trackPostal,remove:removePostal,reset:resetPostal,filtered:filteredParcels,selected:function(){return postalState.selected;},setStatus:function(v){postalState.status=v; renderPostal();},version:'100.0'};
   startTimer();
 })();
 </script>
