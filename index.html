@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Xgo Fleet Tracker — Demo</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;background:#f2f5f7;color:#1c2b33}
+  header{background:#0b3d5c;color:#fff;padding:20px 16px}
+  header .wrap{max-width:1100px;margin:0 auto}
+  header h1{margin:0;font-size:28px}
+  header p{margin:8px 0 0;opacity:.92;max-width:640px}
+  .badge{display:inline-block;background:#7a5b00;color:#ffe08a;border:1px solid #a8871f;border-radius:999px;padding:4px 10px;font-size:12px;font-weight:700;margin-top:10px}
+  main{max-width:1100px;margin:0 auto;padding:16px}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:16px}
+  .stat{background:#fff;border:1px solid #dfe6ea;border-radius:12px;padding:14px}
+  .stat b{font-size:26px;display:block}
+  .stat span{color:#5a6b73;font-size:13px}
+  .grid{display:grid;grid-template-columns:1.4fr 1fr;gap:16px}
+  @media(max-width:800px){.grid{grid-template-columns:1fr}}
+  .card{background:#fff;border:1px solid #dfe6ea;border-radius:12px;padding:16px;margin-bottom:16px}
+  .card h2{margin:0 0 10px;font-size:18px}
+  .map-wrap{background:#e8f1f6;border-radius:10px;padding:10px}
+  svg{width:100%;height:auto;display:block}
+  .veh{display:flex;justify-content:space-between;gap:10px;padding:10px;border-bottom:1px solid #e6ebee;cursor:pointer}
+  .veh:last-child{border-bottom:0}
+  .veh:hover,.veh.selected{background:#eef6fb}
+  .veh b{font-size:15px}
+  .veh small{color:#5a6b73;display:block}
+  .pill{display:inline-block;border-radius:999px;padding:3px 9px;font-size:12px;font-weight:700;white-space:nowrap}
+  .active{background:#123f2a;color:#7fe0a8}.idle{background:#4a3200;color:#ffcf5c}.offline{background:#4d1a1a;color:#ff9a9a}
+  .detail dl{margin:0;display:grid;grid-template-columns:140px 1fr;gap:6px 10px;font-size:14px}
+  .detail dt{color:#5a6b73}.detail dd{margin:0}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{text-align:left;padding:8px;border-bottom:1px solid #e6ebee}
+  th{color:#5a6b73}
+  .alert{padding:10px;border-radius:8px;margin-bottom:8px;font-size:14px}
+  .alert.speed{background:#fdf3e7;border:1px solid #e8b25a}
+  .alert.idle{background:#eef2f4;border:1px solid #b9c6cd}
+  .alert.maint{background:#fdecec;border:1px solid #e8a0a0}
+  button{padding:10px 14px;border:0;border-radius:8px;background:#0b6e4f;color:#fff;font-size:15px;cursor:pointer}
+  button.secondary{background:#eef2f4;color:#1c2b33;border:1px solid #c8d3d8}
+  footer{max-width:1100px;margin:0 auto;padding:0 16px 24px;color:#5a6b73;font-size:13px}
+  .note{font-size:13px;color:#5a6b73}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <h1>Xgo Fleet Tracker</h1>
+  <p>Track your fleet, simply. See where your demo vehicles are, how they're travelling, and what needs attention — all in one clean view.</p>
+  <span class="badge">DEMO DATA ONLY — no real GPS, no real vehicle tracking, no live data</span>
+</div></header>
+<main>
+  <div class="stats">
+    <div class="stat"><b id="statActive">0</b><span>Vehicles active (demo)</span></div>
+    <div class="stat"><b id="statKm">0 km</b><span>Kilometres today (demo)</span></div>
+    <div class="stat"><b id="statFuel">0 L</b><span>Fuel used today (demo)</span></div>
+    <div class="stat"><b id="statAlerts">0</b><span>Open alerts (demo)</span></div>
+  </div>
+  <div class="grid">
+    <div>
+      <div class="card">
+        <h2>Live map — demo</h2>
+        <div class="map-wrap">
+          <svg viewBox="0 0 800 420" role="img" aria-label="Demo map with simulated vehicle positions">
+            <rect width="800" height="420" rx="10" fill="#dcebf3"/>
+            <g stroke="#fff" stroke-width="10" fill="none" opacity=".9">
+              <path d="M0 120 H800"/><path d="M0 280 H800"/><path d="M200 0 V420"/><path d="M480 0 V420"/><path d="M640 0 V420"/>
+            </g>
+            <g stroke="#b9d4e2" stroke-width="4" fill="none">
+              <path d="M0 200 H800"/><path d="M340 0 V420"/>
+            </g>
+            <g fill="#7fa8bd" font-family="system-ui,sans-serif" font-size="12">
+              <text x="20" y="110">Coolum Rd</text><text x="20" y="270">Sunshine Mwy</text>
+              <text x="210" y="20">Main St</text><text x="490" y="20">Beach Rd</text>
+              <text x="20" y="30">Demo Town</text>
+            </g>
+            <g id="pins"></g>
+            <g id="route" stroke="#0b6e4f" stroke-width="3" fill="none" stroke-dasharray="6 4"></g>
+          </svg>
+        </div>
+        <p class="note">Pins move on a simulated route every few seconds. These are invented positions — they are not the real location of any person or vehicle.</p>
+        <button id="pauseBtn" type="button">Pause simulation</button>
+        <button id="resumeBtn" class="secondary" type="button">Resume simulation</button>
+      </div>
+      <div class="card">
+        <h2>Trip history — demo</h2>
+        <table><thead><tr><th>Vehicle</th><th>Trip</th><th>Distance</th><th>Duration</th></tr></thead><tbody id="tripRows"></tbody></table>
+      </div>
+    </div>
+    <div>
+      <div class="card">
+        <h2>Your fleet — 6 demo vehicles</h2>
+        <div id="fleetList"></div>
+      </div>
+      <div class="card detail" id="detailCard">
+        <h2 id="detailTitle">Vehicle detail</h2>
+        <p class="note">Click a vehicle in the list to see its detail here.</p>
+        <dl id="detailDl"></dl>
+      </div>
+      <div class="card">
+        <h2>Alerts — demo</h2>
+        <div id="alerts"></div>
+      </div>
+    </div>
+  </div>
+  <p class="note">Xgo Fleet Tracker v1.0 — demo only. No real GPS, no real vehicle tracking, no live data, and no location of any real person or vehicle is shown or stored.</p>
+</main>
+<footer>Built as an original Xgo demo inspired by fleet-tracking dashboards. No Geotab branding, logos, text or assets copied. All vehicles, drivers, locations, trips and alerts are invented examples.</footer>
+<script>
+(function(){
+  var VEHICLES=[
+    {id:'XGO-001',name:'Delivery Van 1',driver:'Sam',status:'Active',speed:62,loc:'Coolum Rd, Demo Town',fuel:68,km:142,lastTrip:'Depot → Coolum Beach, 38 km, 52 min'},
+    {id:'XGO-002',name:'Ute 2 — Works',driver:'Alex',status:'Active',speed:48,loc:'Sunshine Mwy, Demo Town',fuel:54,km:96,lastTrip:'Depot → Maroochydore, 27 km, 41 min'},
+    {id:'XGO-003',name:'Truck 3 — Heavy',driver:'Riley',status:'Idle',speed:0,loc:'Depot yard, Demo Town',fuel:81,km:64,lastTrip:'Depot → Nambour, 31 km, 44 min'},
+    {id:'XGO-004',name:'Van 4 — Courier',driver:'Jordan',status:'Active',speed:55,loc:'Beach Rd, Demo Town',fuel:42,km:118,lastTrip:'Depot → Noosa, 45 km, 58 min'},
+    {id:'XGO-005',name:'Ute 5 — Service',driver:'Casey',status:'Offline',speed:0,loc:'Last seen: Depot yard',fuel:73,km:0,lastTrip:'— (offline today)'},
+    {id:'XGO-006',name:'Truck 6 — Long haul',driver:'Taylor',status:'Idle',speed:0,loc:'Depot yard, Demo Town',fuel:90,km:22,lastTrip:'Depot → Gympie, 18 km, 29 min'}
+  ];
+  var TRIPS=[
+    ['Delivery Van 1','Depot → Coolum Beach','38 km','52 min'],
+    ['Ute 2 — Works','Depot → Maroochydore','27 km','41 min'],
+    ['Truck 3 — Heavy','Depot → Nambour','31 km','44 min'],
+    ['Van 4 — Courier','Depot → Noosa','45 km','58 min'],
+    ['Truck 6 — Long haul','Depot → Gympie','18 km','29 min']
+  ];
+  var ALERTS=[
+    {cls:'speed',text:'Speeding (demo): Van 4 — Courier reached 68 km/h in a 60 zone at 9:12am.'},
+    {cls:'idle',text:'Idle (demo): Truck 3 — Heavy has been idle for 45 minutes at the depot.'},
+    {cls:'maint',text:'Maintenance due (demo): Ute 2 — Works is due for a service in 500 km.'},
+    {cls:'idle',text:'Idle (demo): Truck 6 — Long haul has been idle for 30 minutes at the depot.'}
+  ];
+  var POS=[
+    {x:120,y:120},{x:320,y:280},{x:200,y:200},{x:560,y:120},{x:200,y:200},{x:340,y:280}
+  ];
+  var running=true, tickCount=0;
+  function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+  function renderStats(){
+    var active=VEHICLES.filter(function(v){return v.status==='Active';}).length;
+    var km=VEHICLES.reduce(function(a,v){return a+v.km;},0);
+    var fuel=Math.round(km*0.11);
+    document.getElementById('statActive').textContent=active+' of 6';
+    document.getElementById('statKm').textContent=km+' km';
+    document.getElementById('statFuel').textContent=fuel+' L';
+    document.getElementById('statAlerts').textContent=ALERTS.length;
+  }
+  function renderFleet(){
+    var list=document.getElementById('fleetList'); list.innerHTML='';
+    VEHICLES.forEach(function(v,i){
+      var div=document.createElement('div'); div.className='veh'; div.dataset.idx=i;
+      div.innerHTML='<div><b></b><small></small><small></small></div><span class="pill '+v.status.toLowerCase()+'">'+v.status+'</span>';
+      div.querySelector('b').textContent=v.name+' ('+v.id+')';
+      var smalls=div.querySelectorAll('small');
+      smalls[0].textContent='Driver: '+v.driver+' · '+v.speed+' km/h · Fuel '+v.fuel+'%';
+      smalls[1].textContent=v.loc;
+      div.addEventListener('click',function(){showDetail(i);});
+      list.appendChild(div);
+    });
+  }
+  function renderPins(){
+    var g=document.getElementById('pins'); if(!g) return;
+    var colours={Active:'#0b6e4f',Idle:'#b45309',Offline:'#b3261e'};
+    g.innerHTML=VEHICLES.map(function(v,i){
+      var p=POS[i];
+      return '<g><circle cx="'+p.x+'" cy="'+p.y+'" r="12" fill="'+colours[v.status]+'"/><text x="'+p.x+'" y="'+(p.y+4)+'" fill="#fff" font-size="11" font-weight="700" text-anchor="middle">'+(i+1)+'</text><text x="'+(p.x+16)+'" y="'+(p.y+4)+'" font-size="12" fill="#1c2b33">'+esc(v.name)+'</text></g>';
+    }).join('');
+    var route=document.getElementById('route');
+    if(route){ route.innerHTML='<path d="M120 120 L320 280 L560 120"/>'; }
+  }
+  function renderTrips(){
+    document.getElementById('tripRows').innerHTML=TRIPS.map(function(t){
+      return '<tr><td>'+esc(t[0])+'</td><td>'+esc(t[1])+'</td><td>'+esc(t[2])+'</td><td>'+esc(t[3])+'</td></tr>';
+    }).join('');
+  }
+  function renderAlerts(){
+    document.getElementById('alerts').innerHTML=ALERTS.map(function(a){
+      return '<div class="alert '+a.cls+'">'+esc(a.text)+'</div>';
+    }).join('');
+  }
+  function showDetail(i){
+    var v=VEHICLES[i]; if(!v) return;
+    document.querySelectorAll('.veh').forEach(function(el){el.classList.remove('selected');});
+    var row=document.querySelector('.veh[data-idx="'+i+'"]'); if(row) row.classList.add('selected');
+    document.getElementById('detailTitle').textContent=v.name+' — '+v.id;
+    document.getElementById('detailDl').innerHTML=
+      '<dt>Driver</dt><dd>'+esc(v.driver)+'</dd>'+
+      '<dt>Status</dt><dd>'+esc(v.status)+'</dd>'+
+      '<dt>Speed</dt><dd>'+v.speed+' km/h</dd>'+
+      '<dt>Location (demo)</dt><dd>'+esc(v.loc)+'</dd>'+
+      '<dt>Fuel</dt><dd>'+v.fuel+'%</dd>'+
+      '<dt>Kilometres today</dt><dd>'+v.km+' km</dd>'+
+      '<dt>Last trip (demo)</dt><dd>'+esc(v.lastTrip)+'</dd>';
+  }
+  function tick(){
+    if(!running) return;
+    tickCount++;
+    POS.forEach(function(p,i){
+      p.x=Math.max(40,Math.min(760,p.x+(i%2?14:-10)));
+      p.y=Math.max(40,Math.min(380,p.y+(i%3?8:-6)));
+      if(p.x>=760||p.x<=40) p.x=120+i*80;
+    });
+    VEHICLES.forEach(function(v,i){ if(v.status==='Active'){ v.km+=1; v.speed=45+((tickCount+i*7)%20); } });
+    renderStats(); renderPins();
+  }
+  document.getElementById('pauseBtn').addEventListener('click',function(){running=false;});
+  document.getElementById('resumeBtn').addEventListener('click',function(){running=true;});
+  renderStats(); renderFleet(); renderPins(); renderTrips(); renderAlerts(); showDetail(0);
+  window.__fleet={vehicles:VEHICLES,tick:tick,showDetail:showDetail,isRunning:function(){return running;}};
+  if(typeof setInterval==='function'){ setInterval(tick,4000); }
+})();
+</script>
+</body>
+</html>
