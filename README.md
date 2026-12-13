@@ -57,3 +57,10 @@ Grouped by milestone; every group below is implemented in this build, not just a
 jsdom tests: **34/34 pass, 0 JS errors** (14 Dec 2026, v100.0, Postal Tracker suite at `/tmp/postal-test/run.js` — pre-loaded parcels, summary counts, timelines incl. Delivered all-done, filters/search, add/track/normalise, copy/remove, reset, Google Maps 15 s probe fallback untouched, fleet intact) — the original 26/26 plus 11 Google Maps checks — the original 26/26 plus 11 new Google Maps checks (embed present with no API key, centred Coolum Beach zoom 13, overlay pins/depot/route on top, drawn fallback present, Google→drawn→Google toggle, pins clickable and ticking after switching, demo labelling kept, version still v100.0). `node --check` on the script block: PASS. Phone/desktop alignment checked in CSS at 375px (2-column stats, stacked detail, scrolling table, hidden map labels) — no live-browser phone tap-through was done in this run; no file was published.
 
 Suggested price if listed on Gumroad: US$19. Suggested GitHub repo (private, after approval): `Xgo-Fleet-Tracker`. Not published to GitHub, Drive or Gumroad in this upgrade.
+
+---
+© 2026 Joel Garland / Xgo — All rights reserved. Do not copy, redistribute or use commercially without permission.
+
+## Contribute
+
+Want to help add to this project? See [CONTRIBUTING.md](CONTRIBUTING.md). Contributions are welcome via pull request and are licensed to Joel Garland / Xgo — see CONTRIBUTING.md for details.
