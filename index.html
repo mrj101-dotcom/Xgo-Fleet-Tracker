@@ -3,294 +3,495 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Xgo Fleet Tracker — Demo</title>
+<title>Xgo Fleet Tracker — Demo v100.0</title>
 <style>
   *{box-sizing:border-box}
-  :root{--radius:16px;--shadow:0 6px 24px rgba(11,61,92,.10),0 1px 4px rgba(11,61,92,.08);--accent:#0b6e4f;--ink:#1c2b33;--muted:#5a6b73}
-  body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;background:linear-gradient(180deg,#eef4f7,#f2f5f7 240px);color:var(--ink);line-height:1.5;-webkit-text-size-adjust:100%}
+  :root{--radius:16px;--shadow:0 6px 24px rgba(11,61,92,.10),0 1px 4px rgba(11,61,92,.08);--accent:#0b6e4f;--ink:#1c2b33;--muted:#5a6b73;--bg1:#eef4f7;--bg2:#f2f5f7;--card:rgba(255,255,255,.86);--line:#dfe6ea;--line2:#e6ebee;--field:#fff}
+  [data-theme="dark"]{--ink:#e8eef1;--muted:#a9bcc4;--bg1:#0f1d24;--bg2:#132530;--card:rgba(22,38,46,.92);--line:#2c4250;--line2:#2c4250;--field:#16262e;--shadow:0 6px 24px rgba(0,0,0,.35)}
+  body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;background:linear-gradient(180deg,var(--bg1),var(--bg2) 240px);color:var(--ink);line-height:1.5;-webkit-text-size-adjust:100%}
   header{background:linear-gradient(135deg,#0b3d5c,#0e5578);color:#fff;padding:16px}
   .stat b,.veh b,td{font-variant-numeric:tabular-nums}
   @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
   header .wrap{max-width:1100px;margin:0 auto}
-  header h1{margin:0;font-size:28px}
+  header h1{margin:0;font-size:28px;line-height:1.2}
   header p{margin:8px 0 0;opacity:.92;max-width:640px}
   .badge{display:inline-block;background:#7a5b00;color:#ffe08a;border:1px solid #a8871f;border-radius:999px;padding:4px 10px;font-size:12px;font-weight:700;margin-top:10px}
-  main{max-width:1100px;margin:0 auto;padding:16px}
-  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:16px}
-  .stat{background:rgba(255,255,255,.86);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid #dfe6ea;border-radius:var(--radius);padding:14px;box-shadow:var(--shadow)}
-  .stat b{font-size:26px;display:block}
-  .stat span{color:#5a6b73;font-size:13px}
-  .grid{display:grid;grid-template-columns:1.4fr 1fr;gap:16px}
+  .head-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  .head-actions button{background:rgba(255,255,255,.16);border:1px solid rgba(255,255,255,.45);color:#fff;min-height:40px;padding:8px 12px;font-size:14px}
+  main{max-width:1100px;margin:0 auto;padding:16px;min-width:0}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:16px}
+  .stat{background:var(--card);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:var(--radius);padding:14px;box-shadow:var(--shadow);min-width:0}
+  .stat b{font-size:26px;display:block;overflow-wrap:anywhere}
+  .stat span{color:var(--muted);font-size:13px}
+  .grid{display:grid;grid-template-columns:1.4fr 1fr;gap:16px;align-items:start}
   @media(max-width:800px){.grid{grid-template-columns:1fr}}
-  .card{content-visibility:auto;contain-intrinsic-size:auto 320px;background:rgba(255,255,255,.86);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid #dfe6ea;border-radius:var(--radius);padding:16px;margin-bottom:16px;box-shadow:var(--shadow)}
+  .card{content-visibility:auto;contain-intrinsic-size:auto 320px;background:var(--card);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid var(--line);border-radius:var(--radius);padding:16px;margin-bottom:16px;box-shadow:var(--shadow);min-width:0}
   .card h2{margin:0 0 10px;font-size:18px}
   .map-wrap{background:#e8f1f6;border-radius:10px;padding:10px}
+  .map-stack{position:relative;aspect-ratio:800/420;border-radius:10px;overflow:hidden;background:#e8f1f6}
+  .map-stack svg,.map-stack iframe{position:absolute;inset:0;width:100%;height:100%;border:0;display:block}
+  #drawnMap{z-index:1}
+  #gmapEmbed{z-index:2}
+  #mapOverlay{z-index:3;pointer-events:none}
+  #mapOverlay g[data-idx]{pointer-events:auto;cursor:pointer}
+  #mapOverlay text{paint-order:stroke;stroke:#fff;stroke-width:3px}
+  .map-stack.map-drawn #gmapEmbed{display:none}
+  [data-theme="dark"] .map-wrap{background:#1a2f3a}
   svg{width:100%;height:auto;display:block}
-  .veh{display:flex;justify-content:space-between;gap:10px;padding:10px;border-bottom:1px solid #e6ebee;cursor:pointer;min-height:44px;align-items:center}
+  .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--muted);margin:10px 0 0}
+  .legend i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+  .veh{display:flex;justify-content:space-between;gap:10px;padding:10px;border-bottom:1px solid var(--line2);cursor:pointer;min-height:44px;align-items:center}
   .veh:last-child{border-bottom:0}
   .veh:hover,.veh.selected{background:#eef6fb}
+  [data-theme="dark"] .veh:hover,[data-theme="dark"] .veh.selected{background:#1d3542}
   .veh b{font-size:15px}
-  .veh small{color:#5a6b73;display:block}
+  .veh small{color:var(--muted);display:block}
+  .fuelbar{height:6px;background:var(--line2);border-radius:99px;margin-top:5px;overflow:hidden}
+  .fuelbar i{display:block;height:100%;background:var(--accent)}
+  .fuelbar.low i{background:#b3261e}
   .pill{display:inline-block;border-radius:999px;padding:3px 9px;font-size:12px;font-weight:700;white-space:nowrap}
   .active{background:#123f2a;color:#7fe0a8}.idle{background:#4a3200;color:#ffcf5c}.offline{background:#4d1a1a;color:#ff9a9a}
   .detail dl{margin:0;display:grid;grid-template-columns:140px 1fr;gap:6px 10px;font-size:14px}
-  .detail dt{color:#5a6b73}.detail dd{margin:0}
-  table{width:100%;border-collapse:collapse;font-size:14px}
-  th,td{text-align:left;padding:8px;border-bottom:1px solid #e6ebee}
-  th{color:#5a6b73}
+  .detail dt{color:var(--muted)}.detail dd{margin:0;overflow-wrap:anywhere}
+  .table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  table{width:100%;border-collapse:collapse;font-size:14px;min-width:420px}
+  th,td{text-align:left;padding:8px;border-bottom:1px solid var(--line2)}
+  th{color:var(--muted)}
+  th button{background:none;border:0;color:inherit;font:inherit;cursor:pointer;padding:0;text-decoration:underline;min-height:0}
   .alert{padding:10px;border-radius:8px;margin-bottom:8px;font-size:14px}
   .alert.speed{background:#fdf3e7;border:1px solid #e8b25a}
   .alert.idle{background:#eef2f4;border:1px solid #b9c6cd}
   .alert.maint{background:#fdecec;border:1px solid #e8a0a0}
+  [data-theme="dark"] .alert.speed{background:#3a2a12;border-color:#8a6a2a;color:#ffe08a}
+  [data-theme="dark"] .alert.idle{background:#22333d;border-color:#3a5563;color:#dbe7ec}
+  [data-theme="dark"] .alert.maint{background:#3d1d1d;border-color:#7a3a3a;color:#ffc9c9}
+  .alert.acked{opacity:.6}
+  .alert .row{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+  .alert button{min-height:36px;padding:6px 10px;font-size:13px;flex:none}
   button{padding:10px 14px;min-height:44px;border:0;border-radius:12px;background:#0b6e4f;color:#fff;font-size:15px;cursor:pointer}
-  button:focus-visible,.veh:focus-visible{outline:3px solid #0b6e4f;outline-offset:2px}
+  button:focus-visible,.veh:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #0b6e4f;outline-offset:2px}
   .demo-log{list-style:none;margin:0;padding:0;font-size:13px}
-  .demo-log li{padding:8px 0;border-bottom:1px solid #e6ebee;display:flex;gap:8px}
+  .demo-log li{padding:8px 0;border-bottom:1px solid var(--line2);display:flex;gap:8px}
   .demo-log li:last-child{border-bottom:0}
   .demo-log time{color:var(--muted);font-variant-numeric:tabular-nums;flex:none}
   .log-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
   .log-head button{min-height:36px;padding:6px 12px;font-size:13px}
   button.secondary{background:#eef2f4;color:#1c2b33;border:1px solid #c8d3d8}
-  footer{max-width:1100px;margin:0 auto;padding:0 16px 24px;color:#5a6b73;font-size:13px}
-  .note{font-size:13px;color:#5a6b73}
+  [data-theme="dark"] button.secondary{background:#22333d;color:#e8eef1;border-color:#3a5563}
+  footer{max-width:1100px;margin:0 auto;padding:0 16px 24px;color:var(--muted);font-size:13px}
+  .note{font-size:13px;color:var(--muted)}
+  .controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .controls label{font-size:14px}
+  input[type="search"],select{background:var(--field);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:44px;font-size:15px;width:100%}
+  .search-row{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+  .search-row input{flex:1;min-width:160px}
+  .search-row select{flex:none;width:auto}
+  .chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+  .chip{min-height:36px;padding:6px 12px;border-radius:999px;border:1px solid var(--line);background:var(--field);color:var(--ink);font-size:13px}
+  .chip[aria-pressed="true"]{background:#0b6e4f;color:#fff;border-color:#0b6e4f}
+  .empty{padding:14px;color:var(--muted);font-size:14px;text-align:center}
+  .bar-row{display:grid;grid-template-columns:130px 1fr 52px;gap:8px;align-items:center;font-size:13px;padding:5px 0}
+  .bar-row .track{height:10px;background:var(--line2);border-radius:99px;overflow:hidden}
+  .bar-row .track i{display:block;height:100%;background:#0e5578}
+  .bar-row b{text-align:right;font-variant-numeric:tabular-nums}
+  .sim-status{font-size:14px;color:var(--muted)}
+  @media(max-width:480px){
+    header{padding:14px 12px} header h1{font-size:23px}
+    main{padding:12px}
+    .stats{grid-template-columns:repeat(2,1fr);gap:10px}
+    .stat{padding:12px}.stat b{font-size:22px}
+    .card{padding:14px}
+    .detail dl{grid-template-columns:1fr;gap:2px 0}
+    .detail dd{margin-bottom:8px}
+    .bar-row{grid-template-columns:96px 1fr 44px}
+    .map-label{display:none}
+  }
+  @media print{.head-actions,.controls,#pauseBtn,#resumeBtn,#clearLogBtn{display:none!important}}
 </style>
 </head>
 <body>
 <header><div class="wrap">
-  <h1><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" style="vertical-align:-5px"><path d="M3 7h11v8H3zM14 10h4l3 3v2h-7z"/><circle cx="7" cy="17" r="1.8"/><circle cx="17" cy="17" r="1.8"/></svg> Xgo Fleet Tracker <span style="font-size:13px;font-weight:600;opacity:.85">v1.3</span></h1>
+  <h1><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" style="vertical-align:-5px"><path d="M3 7h11v8H3zM14 10h4l3 3v2h-7z"/><circle cx="7" cy="17" r="1.8"/><circle cx="17" cy="17" r="1.8"/></svg> Xgo Fleet Tracker <span style="font-size:13px;font-weight:600;opacity:.85">v100.0</span></h1>
   <p>Track your fleet, simply. See where your demo vehicles are, how they're travelling, and what needs attention — all in one clean view.</p>
   <span class="badge">DEMO DATA ONLY — no real GPS, no real vehicle tracking, no live data</span>
+  <div class="head-actions">
+    <button id="themeBtn" type="button" aria-pressed="false">Dark mode</button>
+    <button id="unitsBtn" type="button" aria-pressed="false">Show miles</button>
+    <button id="resetDemoBtn" type="button">Reset demo data</button>
+  </div>
 </div></header>
 <main>
-  <div class="stats">
+  <div class="stats" aria-live="polite">
     <div class="stat"><b id="statActive">0</b><span>Vehicles active (demo)</span></div>
     <div class="stat"><b id="statKm">0 km</b><span>Kilometres today (demo)</span></div>
     <div class="stat"><b id="statFuel">0 L</b><span>Fuel used today (demo)</span></div>
     <div class="stat"><b id="statAlerts">0</b><span>Open alerts (demo)</span></div>
+    <div class="stat"><b id="statAvgSpeed">0 km/h</b><span>Average speed — active (demo)</span></div>
+    <div class="stat"><b id="statUtil">0%</b><span>Fleet utilisation (demo)</span></div>
   </div>
+
+  <div class="card">
+    <h2>Simulation controls — demo</h2>
+    <p class="sim-status" id="simStatus" aria-live="polite">Simulation running · 1× · Tick 0 · Demo time 9:00am</p>
+    <div class="controls">
+      <button id="pauseBtn" type="button">Pause simulation</button>
+      <button id="resumeBtn" class="secondary" type="button">Resume simulation</button>
+      <button id="stepBtn" class="secondary" type="button">Step once</button>
+      <button id="resetSimBtn" class="secondary" type="button">Reset simulation</button>
+      <label>Speed <select id="speedSelect" aria-label="Simulation speed"><option value="1">1× (every 4 s)</option><option value="2">2× (every 2 s)</option><option value="4">4× (every 1 s)</option></select></label>
+    </div>
+  </div>
+
   <div class="grid">
     <div>
       <div class="card">
         <h2>Live map — demo</h2>
         <div class="map-wrap">
-          <svg viewBox="0 0 800 420" role="img" aria-label="Demo map with simulated vehicle positions">
-            <rect width="800" height="420" rx="10" fill="#dcebf3"/>
-            <g stroke="#fff" stroke-width="10" fill="none" opacity=".9">
-              <path d="M0 120 H800"/><path d="M0 280 H800"/><path d="M200 0 V420"/><path d="M480 0 V420"/><path d="M640 0 V420"/>
+          <div class="map-stack" id="mapStack">
+          <svg id="drawnMap" viewBox="0 0 800 420" role="img" aria-label="Drawn demo street map (fallback)">
+            <defs><pattern id="bldg" width="18" height="14" patternUnits="userSpaceOnUse"><rect width="18" height="14" fill="#e9e6dd"/><rect x="1" y="1" width="16" height="12" fill="#ddd9cc" stroke="#cfc9b8" stroke-width="0.6"/></pattern></defs>
+            <rect width="800" height="420" rx="10" fill="#f0eee6"/>
+            <path d="M560 0 C600 60 640 90 700 110 C740 125 780 130 800 135 L800 0 Z" fill="#a8d3e0"/>
+            <path d="M0 420 L0 360 C50 350 90 370 130 355 C170 340 180 380 210 390 L210 420 Z" fill="#a8d3e0"/>
+            <rect x="520" y="150" width="110" height="70" rx="8" fill="#b5dca8"/>
+            <rect x="60" y="300" width="100" height="70" rx="8" fill="#b5dca8"/>
+            <rect x="660" y="300" width="100" height="70" rx="8" fill="#c2e3b4"/>
+            <g fill="#8fbf7f"><circle cx="550" cy="170" r="7"/><circle cx="590" cy="200" r="8"/><circle cx="540" cy="205" r="6"/><circle cx="90" cy="325" r="7"/><circle cx="130" cy="350" r="8"/><circle cx="700" cy="325" r="7"/><circle cx="740" cy="350" r="8"/></g>
+            <g fill="url(#bldg)" stroke="#d5d0c0" stroke-width="1">
+              <rect x="30" y="30" width="140" height="70"/><rect x="230" y="30" width="120" height="70"/>
+              <rect x="380" y="30" width="120" height="70"/><rect x="30" y="140" width="140" height="50"/>
+              <rect x="230" y="140" width="120" height="50"/><rect x="380" y="140" width="70" height="50"/>
+              <rect x="230" y="300" width="120" height="70"/><rect x="380" y="300" width="120" height="70"/>
             </g>
-            <g stroke="#b9d4e2" stroke-width="4" fill="none">
-              <path d="M0 200 H800"/><path d="M340 0 V420"/>
+            <g stroke="#ffffff" stroke-width="6" fill="none">
+              <path d="M0 60 H800"/><path d="M0 200 H800"/><path d="M0 340 H800"/>
+              <path d="M80 0 V420"/><path d="M340 0 V420"/><path d="M580 0 V420"/><path d="M720 0 V420"/>
             </g>
-            <g fill="#7fa8bd" font-family="system-ui,sans-serif" font-size="12">
+            <g stroke="#e8b64c" stroke-width="12" fill="none" stroke-linecap="round"><path d="M0 120 H800"/><path d="M0 280 H800"/></g>
+            <g stroke="#ffd966" stroke-width="9" fill="none" stroke-linecap="round"><path d="M0 120 H800"/><path d="M0 280 H800"/></g>
+            <g stroke="#ffffff" stroke-width="10" fill="none" stroke-linecap="round"><path d="M200 0 V420"/><path d="M480 0 V420"/></g>
+            <g fill="#5a6b73" font-family="system-ui,sans-serif" font-size="12" class="map-label" style="paint-order:stroke;stroke:#fff;stroke-width:3px">
               <text x="20" y="110">Coolum Rd</text><text x="20" y="270">Sunshine Mwy</text>
               <text x="210" y="20">Main St</text><text x="490" y="20">Beach Rd</text>
-              <text x="20" y="30">Demo Town</text>
+              <text x="20" y="30">Demo Town</text><text x="20" y="52">Harbour Ave</text>
+              <text x="360" y="192">Park St</text><text x="600" y="52">River Rd</text>
+              <text x="530" y="142">Riverside Park</text><text x="70" y="292">Demo Park</text>
             </g>
+          </svg>
+          <iframe id="gmapEmbed" title="Google Maps — Coolum Beach, Sunshine Coast (demo background)" src="https://maps.google.com/maps?q=Coolum%20Beach%2C%20Queensland%2C%20Australia&amp;t=&amp;z=13&amp;ie=UTF8&amp;iwloc=&amp;output=embed" loading="lazy" referrerpolicy="no-referrer-when-downgrade" allowfullscreen></iframe>
+          <svg id="mapOverlay" viewBox="0 0 800 420" role="img" aria-label="Demo vehicle pins over the map">
+            <g id="depotMark"><rect x="188" y="188" width="24" height="24" rx="4" fill="#0b3d5c"/><text x="200" y="204" fill="#fff" font-size="12" font-weight="700" text-anchor="middle">D</text><text x="216" y="204" font-size="12" fill="#1c2b33" style="paint-order:stroke;stroke:#fff;stroke-width:3px">Depot (demo)</text></g>
             <g id="pins"></g>
             <g id="route" stroke="#0b6e4f" stroke-width="3" fill="none" stroke-dasharray="6 4"></g>
           </svg>
+          </div>
         </div>
-        <p class="note">Pins move on a simulated route every few seconds. These are invented positions — they are not the real location of any person or vehicle.</p>
-        <button id="pauseBtn" type="button">Pause simulation</button>
-        <button id="resumeBtn" class="secondary" type="button">Resume simulation</button>
+        <p class="legend"><span><i style="background:#0b6e4f"></i>Active</span><span><i style="background:#b45309"></i>Idle</span><span><i style="background:#b3261e"></i>Offline</span><span>■ Depot (demo)</span><span>– – Simulated route</span></p>
+        <p class="note">Map background is live Google Maps (Coolum Beach, Sunshine Coast) — no API key needed. Pins move on a simulated route every few seconds. Click a pin to select that vehicle. These are invented positions — they are not the real location of any person or vehicle. If Google Maps does not load (offline), the app falls back to the drawn demo map; use the "Use drawn map / Use Google Maps" button to switch.</p>
+        <div class="controls">
+          <label><input type="checkbox" id="routeToggle" checked> Show route</label>
+          <label><input type="checkbox" id="labelsToggle" checked> Show street labels</label>
+          <button id="mapSourceBtn" class="secondary" type="button">Use drawn map</button>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Kilometres today by vehicle — demo</h2>
+        <div id="utilChart"></div>
+        <p class="note">Bars are demo kilometres today, longest bar = most kilometres. No real trips.</p>
+      </div>
+      <div class="card">
+        <h2>Demo week — kilometres per day</h2>
+        <div id="weekChart"></div>
+        <p class="note">Invented daily totals for the demo week (Mon–Sun): 38, 42, 35, 51, 47, 29 and 18 km.</p>
       </div>
       <div class="card">
         <h2>Trip history — demo</h2>
-        <table><thead><tr><th>Vehicle</th><th>Trip</th><th>Distance</th><th>Duration</th></tr></thead><tbody id="tripRows"></tbody></table>
+        <div class="controls" style="margin-bottom:10px">
+          <label>Vehicle <select id="tripVehicle"><option value="All">All vehicles</option></select></label>
+          <label>Sort <select id="tripSort"><option value="dist-desc">Distance ↓</option><option value="dist-asc">Distance ↑</option><option value="dur-desc">Duration ↓</option><option value="dur-asc">Duration ↑</option></select></label>
+          <button id="exportCsvBtn" class="secondary" type="button">Export trips (CSV, demo)</button>
+        </div>
+        <div class="table-wrap"><table><thead><tr><th>Vehicle</th><th>Trip</th><th><button type="button" id="sortDistBtn">Distance ↕</button></th><th><button type="button" id="sortDurBtn">Duration ↕</button></th></tr></thead><tbody id="tripRows"></tbody><tfoot><tr><td colspan="2"><b id="tripTotalLabel">Total (demo)</b></td><td id="tripTotalKm">0 km</td><td id="tripTotalMin">0 min</td></tr></tfoot></table></div>
+        <p class="note" id="tripEmpty" hidden>No demo trips match this vehicle.</p>
       </div>
     </div>
     <div>
       <div class="card">
-        <h2>Your fleet — 6 demo vehicles</h2>
+        <h2>Your fleet — <span id="fleetCount">6</span> demo vehicles</h2>
+        <div class="search-row">
+          <input type="search" id="searchInput" placeholder="Search name, driver or place…" aria-label="Search fleet">
+          <select id="sortSelect" aria-label="Sort fleet"><option value="name">Sort: Name</option><option value="speed-desc">Sort: Speed ↓</option><option value="fuel-asc">Sort: Fuel ↑</option><option value="km-desc">Sort: Km today ↓</option></select>
+        </div>
+        <div class="chips" id="statusFilters" role="group" aria-label="Filter by status">
+          <button type="button" class="chip" data-status="All" aria-pressed="true">All (6)</button>
+          <button type="button" class="chip" data-status="Active" aria-pressed="false">Active (3)</button>
+          <button type="button" class="chip" data-status="Idle" aria-pressed="false">Idle (2)</button>
+          <button type="button" class="chip" data-status="Offline" aria-pressed="false">Offline (1)</button>
+        </div>
         <div id="fleetList"></div>
+        <p class="empty" id="fleetEmpty" hidden>No demo vehicles match your search or filter. Clear the search to see all 6.</p>
       </div>
       <div class="card detail" id="detailCard">
         <h2 id="detailTitle">Vehicle detail</h2>
-        <p class="note">Click a vehicle in the list to see its detail here.</p>
+        <p class="note">Click a vehicle in the list — or a pin on the map — to see its detail here.</p>
         <dl id="detailDl"></dl>
       </div>
       <div class="card">
         <h2>Alerts — demo</h2>
+        <div class="chips" id="alertFilters" role="group" aria-label="Filter alerts">
+          <button type="button" class="chip" data-alert-filter="Open" aria-pressed="true">Open</button>
+          <button type="button" class="chip" data-alert-filter="All" aria-pressed="false">All</button>
+          <button type="button" class="chip" data-alert-filter="Acknowledged" aria-pressed="false">Acknowledged</button>
+        </div>
         <div id="alerts"></div>
+        <p class="empty" id="alertsEmpty" hidden>No alerts in this view.</p>
+        <button id="clearAckBtn" class="secondary" type="button">Clear acknowledged alerts</button>
       </div>
       <div class="card" aria-label="Demo log">
         <div class="log-head"><h2 style="margin:0">Demo log</h2><button id="clearLogBtn" class="secondary" type="button">Clear demo log</button></div>
         <p class="note" style="margin:6px 0 8px">Demo log &middot; simulated entries only &mdash; invented fleet events, not real tracking. Newest first, kept to the latest 8.</p>
-        <ul class="demo-log" id="demoLog"></ul>
+        <ul class="demo-log" id="demoLog" aria-live="polite"></ul>
       </div>
     </div>
   </div>
-  <p class="note">Xgo Fleet Tracker v1.3 — demo only. No real GPS, no real vehicle tracking, no live data, and no location of any real person or vehicle is shown or stored.</p>
+  <p class="note">Xgo Fleet Tracker v100.0 — demo only. No real GPS, no real vehicle tracking, no live data, and no location of any real person or vehicle is shown or stored.</p>
 </main>
-<footer>Privacy: this demo runs entirely in your browser &mdash; no account, no server, no location is sent or stored anywhere.<br>Built as an original Xgo demo inspired by fleet-tracking dashboards. No third-party branding, logos, text or assets copied. All vehicles, drivers, locations, trips and alerts are invented examples.</footer>
+<footer>Privacy: this demo runs entirely in your browser &mdash; no account, no server, no location is sent or stored anywhere. Theme, units and acknowledged-alert choices are saved only in this browser (localStorage) and can be cleared with Reset demo data.<br>Built as an original Xgo demo inspired by fleet-tracking dashboards. No third-party branding, logos, text or assets copied. All vehicles, drivers, locations, trips and alerts are invented examples.</footer>
 <script>
 (function(){
-  var VEHICLES=[
-    {id:'XGO-001',name:'Delivery Van 1',driver:'Sam',status:'Active',speed:62,loc:'Coolum Rd, Demo Town',fuel:68,km:142,lastTrip:'Depot → Coolum Beach, 38 km, 52 min'},
-    {id:'XGO-002',name:'Ute 2 — Works',driver:'Alex',status:'Active',speed:48,loc:'Sunshine Mwy, Demo Town',fuel:54,km:96,lastTrip:'Depot → Maroochydore, 27 km, 41 min'},
-    {id:'XGO-003',name:'Truck 3 — Heavy',driver:'Riley',status:'Idle',speed:0,loc:'Depot yard, Demo Town',fuel:81,km:64,lastTrip:'Depot → Nambour, 31 km, 44 min'},
-    {id:'XGO-004',name:'Van 4 — Courier',driver:'Jordan',status:'Active',speed:55,loc:'Beach Rd, Demo Town',fuel:42,km:118,lastTrip:'Depot → Noosa, 45 km, 58 min'},
-    {id:'XGO-005',name:'Ute 5 — Service',driver:'Casey',status:'Offline',speed:0,loc:'Last seen: Depot yard',fuel:73,km:0,lastTrip:'— (offline today)'},
-    {id:'XGO-006',name:'Truck 6 — Long haul',driver:'Taylor',status:'Idle',speed:0,loc:'Depot yard, Demo Town',fuel:90,km:22,lastTrip:'Depot → Gympie, 18 km, 29 min'}
+  var INITIAL_VEHICLES=[
+    {id:'XGO-001',name:'Delivery Van 1',driver:'Sam',status:'Active',speed:62,loc:'Coolum Rd, Demo Town',fuel:68,km:142,odometer:48210,serviceInKm:500,lastTrip:'Depot → Coolum Beach, 38 km, 52 min'},
+    {id:'XGO-002',name:'Ute 2 — Works',driver:'Alex',status:'Active',speed:48,loc:'Sunshine Mwy, Demo Town',fuel:54,km:96,odometer:61980,serviceInKm:500,lastTrip:'Depot → Maroochydore, 27 km, 41 min'},
+    {id:'XGO-003',name:'Truck 3 — Heavy',driver:'Riley',status:'Idle',speed:0,loc:'Depot yard, Demo Town',fuel:81,km:64,odometer:91400,serviceInKm:1200,lastTrip:'Depot → Nambour, 31 km, 44 min'},
+    {id:'XGO-004',name:'Van 4 — Courier',driver:'Jordan',status:'Active',speed:55,loc:'Beach Rd, Demo Town',fuel:42,km:118,odometer:35420,serviceInKm:900,lastTrip:'Depot → Noosa, 45 km, 58 min'},
+    {id:'XGO-005',name:'Ute 5 — Service',driver:'Casey',status:'Offline',speed:0,loc:'Last seen: Depot yard',fuel:73,km:0,odometer:27850,serviceInKm:2400,lastTrip:'— (offline today)'},
+    {id:'XGO-006',name:'Truck 6 — Long haul',driver:'Taylor',status:'Idle',speed:0,loc:'Depot yard, Demo Town',fuel:90,km:22,odometer:120300,serviceInKm:1800,lastTrip:'Depot → Gympie, 18 km, 29 min'}
   ];
+  var VEHICLES=JSON.parse(JSON.stringify(INITIAL_VEHICLES));
+  var INITIAL_POS=[{x:120,y:120},{x:320,y:280},{x:200,y:200},{x:560,y:120},{x:200,y:200},{x:340,y:280}];
+  var POS=JSON.parse(JSON.stringify(INITIAL_POS));
   var TRIPS=[
-    ['Delivery Van 1','Depot → Coolum Beach','38 km','52 min'],
-    ['Ute 2 — Works','Depot → Maroochydore','27 km','41 min'],
-    ['Truck 3 — Heavy','Depot → Nambour','31 km','44 min'],
-    ['Van 4 — Courier','Depot → Noosa','45 km','58 min'],
-    ['Truck 6 — Long haul','Depot → Gympie','18 km','29 min']
+    {vehicle:'Delivery Van 1',trip:'Depot → Coolum Beach',km:38,min:52},
+    {vehicle:'Ute 2 — Works',trip:'Depot → Maroochydore',km:27,min:41},
+    {vehicle:'Truck 3 — Heavy',trip:'Depot → Nambour',km:31,min:44},
+    {vehicle:'Van 4 — Courier',trip:'Depot → Noosa',km:45,min:58},
+    {vehicle:'Truck 6 — Long haul',trip:'Depot → Gympie',km:18,min:29}
   ];
-  var ALERTS=[
-    {cls:'speed',text:'Speeding (demo): Van 4 — Courier reached 68 km/h in a 60 zone at 9:12am.'},
-    {cls:'idle',text:'Idle (demo): Truck 3 — Heavy has been idle for 45 minutes at the depot.'},
-    {cls:'maint',text:'Maintenance due (demo): Ute 2 — Works is due for a service in 500 km.'},
-    {cls:'idle',text:'Idle (demo): Truck 6 — Long haul has been idle for 30 minutes at the depot.'}
+  var INITIAL_ALERTS=[
+    {id:'a1',cls:'speed',text:'Speeding (demo): Van 4 — Courier reached 68 km/h in a 60 zone at 9:12am.',ack:false},
+    {id:'a2',cls:'idle',text:'Idle (demo): Truck 3 — Heavy has been idle for 45 minutes at the depot.',ack:false},
+    {id:'a3',cls:'maint',text:'Maintenance due (demo): Ute 2 — Works is due for a service in 500 km.',ack:false},
+    {id:'a4',cls:'idle',text:'Idle (demo): Truck 6 — Long haul has been idle for 30 minutes at the depot.',ack:false}
   ];
-  var POS=[
-    {x:120,y:120},{x:320,y:280},{x:200,y:200},{x:560,y:120},{x:200,y:200},{x:340,y:280}
-  ];
-  var running=true, tickCount=0, timer=null;
-  /* Perf v1.3: cache every DOM ref once at init — no getElementById /
-     querySelector in hot paths (tick, log, detail). */
-  var demoLogEl=document.getElementById('demoLog'),
-      statActiveEl=document.getElementById('statActive'),
-      statKmEl=document.getElementById('statKm'),
-      statFuelEl=document.getElementById('statFuel'),
-      statAlertsEl=document.getElementById('statAlerts'),
-      fleetListEl=document.getElementById('fleetList'),
-      pinsEl=document.getElementById('pins'),
-      routeEl=document.getElementById('route'),
-      tripRowsEl=document.getElementById('tripRows'),
-      alertsEl=document.getElementById('alerts'),
-      detailTitleEl=document.getElementById('detailTitle'),
-      detailDlEl=document.getElementById('detailDl'),
-      vehEls=[] /* row elements, index-aligned with VEHICLES */,
-      pinEls=[] /* {circle,num,label} per vehicle, built once */;
-  function setText(el,txt){ if(el && el.textContent!==txt) el.textContent=txt; }
-  function logDemo(msg){
-    if(!demoLogEl) return;
-    var li=document.createElement('li');
-    var tm=document.createElement('time'); tm.textContent=new Date().toLocaleTimeString('en-AU');
-    var sp=document.createElement('span'); sp.textContent=msg;
-    li.appendChild(tm); li.appendChild(sp);
-    demoLogEl.insertBefore(li, demoLogEl.firstChild);
-    while(demoLogEl.children.length>8) demoLogEl.removeChild(demoLogEl.lastChild);
-  }
+  var ALERTS=JSON.parse(JSON.stringify(INITIAL_ALERTS));
+  var WEEK=[{d:'Mon',km:38},{d:'Tue',km:42},{d:'Wed',km:35},{d:'Thu',km:51},{d:'Fri',km:47},{d:'Sat',km:29},{d:'Sun',km:18}];
+  var state={q:'',status:'All',sort:'name',tripVehicle:'All',tripSort:'dist-desc',alertFilter:'Open',units:'km',theme:'light',speedMult:1,showRoute:true,showLabels:true,selected:0};
+  var running=true, tickCount=0, timer=null, demoMinutes=540; /* 9:00am */
+  function store(k,v){ try{ localStorage.setItem('xgo-fleet-'+k,v); }catch(e){} }
+  function readStore(k){ try{ return localStorage.getItem('xgo-fleet-'+k); }catch(e){ return null; } }
   function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
+  function fmtKm(km){ return state.units==='mi' ? (km*0.621371).toFixed(1)+' mi' : km+' km'; }
+  function fmtSpeed(s){ return state.units==='mi' ? Math.round(s*0.621371)+' mph' : s+' km/h'; }
+  function demoTime(){ var h=Math.floor(demoMinutes/60)%24, m=demoMinutes%60, ap=h>=12?'pm':'am', hh=h%12||12; return hh+':'+String(m).padStart(2,'0')+ap; }
+  var demoLogEl=document.getElementById('demoLog'),statActiveEl=document.getElementById('statActive'),statKmEl=document.getElementById('statKm'),statFuelEl=document.getElementById('statFuel'),statAlertsEl=document.getElementById('statAlerts'),statAvgEl=document.getElementById('statAvgSpeed'),statUtilEl=document.getElementById('statUtil'),fleetListEl=document.getElementById('fleetList'),fleetEmptyEl=document.getElementById('fleetEmpty'),fleetCountEl=document.getElementById('fleetCount'),pinsEl=document.getElementById('pins'),routeEl=document.getElementById('route'),tripRowsEl=document.getElementById('tripRows'),alertsEl=document.getElementById('alerts'),alertsEmptyEl=document.getElementById('alertsEmpty'),detailTitleEl=document.getElementById('detailTitle'),detailDlEl=document.getElementById('detailDl'),simStatusEl=document.getElementById('simStatus'),utilChartEl=document.getElementById('utilChart'),weekChartEl=document.getElementById('weekChart'),tripTotalKmEl=document.getElementById('tripTotalKm'),tripTotalMinEl=document.getElementById('tripTotalMin'),tripEmptyEl=document.getElementById('tripEmpty');
+  var vehEls=[], pinEls=[];
+  function setText(el,txt){ if(el && el.textContent!==txt) el.textContent=txt; }
+  function logDemo(msg){ if(!demoLogEl) return; var li=document.createElement('li'); var tm=document.createElement('time'); tm.textContent=new Date().toLocaleTimeString('en-AU'); var sp=document.createElement('span'); sp.textContent=msg; li.appendChild(tm); li.appendChild(sp); demoLogEl.insertBefore(li,demoLogEl.firstChild); while(demoLogEl.children.length>8) demoLogEl.removeChild(demoLogEl.lastChild); }
+  function openAlerts(){ return ALERTS.filter(function(a){return !a.ack;}).length; }
   function renderStats(){
-    var active=0, km=0, i;
-    for(i=0;i<VEHICLES.length;i++){ if(VEHICLES[i].status==='Active') active++; km+=VEHICLES[i].km; }
-    setText(statActiveEl, active+' of 6');
-    setText(statKmEl, km+' km');
-    setText(statFuelEl, Math.round(km*0.11)+' L');
-    setText(statAlertsEl, String(ALERTS.length));
+    var active=0,km=0,speedSum=0,i;
+    for(i=0;i<VEHICLES.length;i++){ if(VEHICLES[i].status==='Active'){active++; speedSum+=VEHICLES[i].speed;} km+=VEHICLES[i].km; }
+    setText(statActiveEl,active+' of 6');
+    setText(statKmEl,fmtKm(km));
+    setText(statFuelEl,Math.round(km*0.11)+' L');
+    setText(statAlertsEl,String(openAlerts()));
+    setText(statAvgEl,active?fmtSpeed(Math.round(speedSum/active)):'0 '+(state.units==='mi'?'mph':'km/h'));
+    setText(statUtilEl,Math.round(active/VEHICLES.length*100)+'%');
+    setText(simStatusEl,(running?'Simulation running':'Simulation paused')+' · '+state.speedMult+'× · Tick '+tickCount+' · Demo time '+demoTime());
+  }
+  function filteredVehicles(){
+    var q=state.q.trim().toLowerCase();
+    var list=VEHICLES.map(function(v,i){return {v:v,i:i};}).filter(function(o){
+      if(state.status!=='All' && o.v.status!==state.status) return false;
+      if(q && (o.v.name+' '+o.v.driver+' '+o.v.id+' '+o.v.loc).toLowerCase().indexOf(q)===-1) return false;
+      return true;
+    });
+    list.sort(function(a,b){
+      if(state.sort==='speed-desc') return b.v.speed-a.v.speed;
+      if(state.sort==='fuel-asc') return a.v.fuel-b.v.fuel;
+      if(state.sort==='km-desc') return b.v.km-a.v.km;
+      return a.v.name.localeCompare(b.v.name);
+    });
+    return list;
   }
   function renderFleet(){
-    /* Built once; one delegated click listener replaces 6 per-row listeners. */
-    var frag=document.createDocumentFragment();
-    vehEls=[];
-    VEHICLES.forEach(function(v,i){
-      var div=document.createElement('div'); div.className='veh'; div.dataset.idx=i; div.tabIndex=0; div.setAttribute('role','button');
-      div.innerHTML='<div><b></b><small></small><small></small></div><span class="pill '+v.status.toLowerCase()+'">'+v.status+'</span>';
+    var list=filteredVehicles(), frag=document.createDocumentFragment(); vehEls=[];
+    list.forEach(function(o){
+      var v=o.v, div=document.createElement('div'); div.className='veh'+(state.selected===o.i?' selected':''); div.dataset.idx=o.i; div.tabIndex=0; div.setAttribute('role','button'); div.setAttribute('aria-label',v.name+', '+v.status+', '+v.speed+' km/h');
+      var low=v.fuel<50;
+      div.innerHTML='<div style="min-width:0"><b></b><small></small><small></small><div class="fuelbar'+(low?' low':'')+'" role="img" aria-label="Fuel '+v.fuel+' percent"><i style="width:'+v.fuel+'%"></i></div></div><span class="pill '+v.status.toLowerCase()+'">'+v.status+'</span>';
       div.querySelector('b').textContent=v.name+' ('+v.id+')';
       var smalls=div.querySelectorAll('small');
-      smalls[0].textContent='Driver: '+v.driver+' · '+v.speed+' km/h · Fuel '+v.fuel+'%';
+      smalls[0].textContent='Driver: '+v.driver+' · '+fmtSpeed(v.speed)+' · Fuel '+v.fuel+'%'+(low?' · LOW FUEL':'');
       smalls[1].textContent=v.loc;
       vehEls.push(div); frag.appendChild(div);
     });
     fleetListEl.innerHTML=''; fleetListEl.appendChild(frag);
+    fleetEmptyEl.hidden=list.length!==0;
+    setText(fleetCountEl,String(list.length===VEHICLES.length?'6':list.length+' of 6'));
+    var chips=document.querySelectorAll('#statusFilters .chip');
+    chips.forEach(function(c){ var s=c.dataset.status, n=s==='All'?VEHICLES.length:VEHICLES.filter(function(v){return v.status===s;}).length; c.textContent=s+' ('+n+')'; c.setAttribute('aria-pressed',String(state.status===s)); });
   }
-  fleetListEl.addEventListener('click',function(e){
-    var row=e.target.closest?e.target.closest('.veh'):null;
-    if(row) showDetail(+row.dataset.idx);
-  });
-  fleetListEl.addEventListener('keydown',function(e){
-    if(e.key!=='Enter'&&e.key!==' ') return;
-    var row=e.target.closest?e.target.closest('.veh'):null;
-    if(row){ e.preventDefault(); showDetail(+row.dataset.idx); }
-  });
+  fleetListEl.addEventListener('click',function(e){ var row=e.target.closest?e.target.closest('.veh'):null; if(row) showDetail(+row.dataset.idx); });
+  fleetListEl.addEventListener('keydown',function(e){ if(e.key!=='Enter'&&e.key!==' ') return; var row=e.target.closest?e.target.closest('.veh'):null; if(row){ e.preventDefault(); showDetail(+row.dataset.idx); } });
   var PIN_COLOURS={Active:'#0b6e4f',Idle:'#b45309',Offline:'#b3261e'};
   function buildPins(){
-    /* Pins are real SVG nodes built once; ticks only move cx/cy — no
-       innerHTML re-parse of the whole map every 4 seconds. */
-    if(!pinsEl) return;
-    var NS='http://www.w3.org/2000/svg', frag=document.createDocumentFragment();
-    pinEls=[];
+    if(!pinsEl) return; var NS='http://www.w3.org/2000/svg', frag=document.createDocumentFragment(); pinEls=[];
     VEHICLES.forEach(function(v,i){
-      var p=POS[i], g=document.createElementNS(NS,'g'),
-          c=document.createElementNS(NS,'circle'),
-          n=document.createElementNS(NS,'text'),
-          l=document.createElementNS(NS,'text');
-      c.setAttribute('cx',p.x); c.setAttribute('cy',p.y); c.setAttribute('r',12);
-      c.setAttribute('fill',PIN_COLOURS[v.status]||'#5a6b73');
-      n.setAttribute('x',p.x); n.setAttribute('y',p.y+4); n.setAttribute('fill','#fff');
-      n.setAttribute('font-size','11'); n.setAttribute('font-weight','700');
-      n.setAttribute('text-anchor','middle'); n.textContent=String(i+1);
-      l.setAttribute('x',p.x+16); l.setAttribute('y',p.y+4); l.setAttribute('font-size','12');
-      l.setAttribute('fill','#1c2b33'); l.textContent=v.name;
-      g.appendChild(c); g.appendChild(n); g.appendChild(l); frag.appendChild(g);
-      pinEls.push({circle:c,num:n,label:l});
+      var p=POS[i], g=document.createElementNS(NS,'g'), c=document.createElementNS(NS,'circle'), n=document.createElementNS(NS,'text'), l=document.createElementNS(NS,'text');
+      g.setAttribute('data-idx',i); g.setAttribute('tabindex','0'); g.setAttribute('role','button'); g.setAttribute('aria-label',v.name+' — '+v.status);
+      g.style.cursor='pointer';
+      c.setAttribute('cx',p.x); c.setAttribute('cy',p.y); c.setAttribute('r',12); c.setAttribute('fill',PIN_COLOURS[v.status]||'#5a6b73');
+      n.setAttribute('x',p.x); n.setAttribute('y',p.y+4); n.setAttribute('fill','#fff'); n.setAttribute('font-size','11'); n.setAttribute('font-weight','700'); n.setAttribute('text-anchor','middle'); n.textContent=String(i+1);
+      l.setAttribute('x',p.x+16); l.setAttribute('y',p.y+4); l.setAttribute('font-size','12'); l.setAttribute('fill','#1c2b33'); l.setAttribute('class','map-label'); l.textContent=v.name;
+      g.appendChild(c); g.appendChild(n); g.appendChild(l); frag.appendChild(g); pinEls.push({circle:c,num:n,label:l});
     });
     pinsEl.innerHTML=''; pinsEl.appendChild(frag);
-    if(routeEl) routeEl.innerHTML='<path d="M120 120 L320 280 L560 120"/>';
+    renderRoute();
   }
-  function renderPins(){
-    var i,p,el;
-    for(i=0;i<pinEls.length;i++){
-      p=POS[i]; el=pinEls[i];
-      el.circle.setAttribute('cx',p.x); el.circle.setAttribute('cy',p.y);
-      el.num.setAttribute('x',p.x); el.num.setAttribute('y',p.y+4);
-      el.label.setAttribute('x',p.x+16); el.label.setAttribute('y',p.y+4);
-    }
+  function renderRoute(){ if(routeEl) routeEl.innerHTML=state.showRoute?'<path d="M120 120 L320 280 L560 120"/>':''; routeEl.style.display=state.showRoute?'':'none'; }
+  function renderPins(){ for(var i=0;i<pinEls.length;i++){ var p=POS[i], el=pinEls[i]; el.circle.setAttribute('cx',p.x); el.circle.setAttribute('cy',p.y); el.num.setAttribute('x',p.x); el.num.setAttribute('y',p.y+4); el.label.setAttribute('x',p.x+16); el.label.setAttribute('y',p.y+4); } }
+  pinsEl.addEventListener('click',function(e){ var g=e.target.closest?e.target.closest('g[data-idx]'):null; if(g) showDetail(+g.getAttribute('data-idx')); });
+  pinsEl.addEventListener('keydown',function(e){ if(e.key!=='Enter'&&e.key!==' ') return; var g=e.target.closest?e.target.closest('g[data-idx]'):null; if(g){ e.preventDefault(); showDetail(+g.getAttribute('data-idx')); } });
+  function filteredTrips(){
+    var list=TRIPS.filter(function(t){ return state.tripVehicle==='All'||t.vehicle===state.tripVehicle; });
+    list=list.slice().sort(function(a,b){
+      if(state.tripSort==='dist-asc') return a.km-b.km;
+      if(state.tripSort==='dur-desc') return b.min-a.min;
+      if(state.tripSort==='dur-asc') return a.min-b.min;
+      return b.km-a.km;
+    });
+    return list;
   }
   function renderTrips(){
-    /* Static demo data: render once at init, never rebuilt on ticks. */
-    tripRowsEl.innerHTML=TRIPS.map(function(t){
-      return '<tr><td>'+esc(t[0])+'</td><td>'+esc(t[1])+'</td><td>'+esc(t[2])+'</td><td>'+esc(t[3])+'</td></tr>';
-    }).join('');
+    var list=filteredTrips(), km=0, min=0;
+    tripRowsEl.innerHTML=list.map(function(t){ km+=t.km; min+=t.min; return '<tr><td>'+esc(t.vehicle)+'</td><td>'+esc(t.trip)+'</td><td>'+fmtKm(t.km)+'</td><td>'+t.min+' min</td></tr>'; }).join('');
+    setText(tripTotalKmEl,fmtKm(km)); setText(tripTotalMinEl,min+' min');
+    tripEmptyEl.hidden=list.length!==0;
+  }
+  function tripsCSV(){
+    var rows=[['Vehicle','Trip','Distance ('+(state.units==='mi'?'mi':'km')+')','Duration (min)']];
+    filteredTrips().forEach(function(t){ rows.push([t.vehicle,t.trip,state.units==='mi'?(t.km*0.621371).toFixed(1):String(t.km),String(t.min)]); });
+    return rows.map(function(r){ return r.map(function(c){ return '"'+String(c).replace(/"/g,'""')+'"'; }).join(','); }).join('\n');
   }
   function renderAlerts(){
-    alertsEl.innerHTML=ALERTS.map(function(a){
-      return '<div class="alert '+a.cls+'">'+esc(a.text)+'</div>';
-    }).join('');
+    var list=ALERTS.filter(function(a){ return state.alertFilter==='All'||(state.alertFilter==='Open'?!a.ack:a.ack); });
+    alertsEl.innerHTML='';
+    list.forEach(function(a){
+      var d=document.createElement('div'); d.className='alert '+a.cls+(a.ack?' acked':'');
+      var row=document.createElement('div'); row.className='row';
+      var sp=document.createElement('span'); sp.textContent=(a.ack?'✓ Acknowledged (demo): ':'')+a.text;
+      var b=document.createElement('button'); b.type='button'; b.className='secondary'; b.textContent=a.ack?'Undo':'Acknowledge'; b.dataset.id=a.id;
+      b.addEventListener('click',function(){ toggleAlert(a.id); });
+      row.appendChild(sp); row.appendChild(b); d.appendChild(row); alertsEl.appendChild(d);
+    });
+    alertsEmptyEl.hidden=list.length!==0;
+    document.querySelectorAll('#alertFilters .chip').forEach(function(c){ c.setAttribute('aria-pressed',String(state.alertFilter===c.dataset.alertFilter)); });
+  }
+  function toggleAlert(id){ var a=ALERTS.find(function(x){return x.id===id;}); if(!a) return; a.ack=!a.ack; store('alerts',JSON.stringify(ALERTS.map(function(x){return {id:x.id,ack:x.ack};}))); logDemo((a.ack?'Acknowledged alert':'Reopened alert')+' (demo): '+a.text.slice(0,60)+'…'); renderAlerts(); renderStats(); }
+  function renderCharts(){
+    var max=Math.max.apply(null,VEHICLES.map(function(v){return v.km;}))||1;
+    utilChartEl.innerHTML=VEHICLES.map(function(v){ return '<div class="bar-row"><span>'+esc(v.name)+'</span><div class="track"><i style="width:'+Math.round(v.km/max*100)+'%"></i></div><b>'+fmtKm(v.km)+'</b></div>'; }).join('');
+    var wmax=Math.max.apply(null,WEEK.map(function(w){return w.km;}));
+    weekChartEl.innerHTML=WEEK.map(function(w){ return '<div class="bar-row"><span>'+w.d+'</span><div class="track"><i style="width:'+Math.round(w.km/wmax*100)+'%"></i></div><b>'+fmtKm(w.km)+'</b></div>'; }).join('');
   }
   function showDetail(i){
-    var v=VEHICLES[i]; if(!v) return; logDemo('Viewed '+v.name+' ('+v.id+') — '+v.status+', '+v.speed+' km/h (demo).');
-    vehEls.forEach(function(el){el.classList.remove('selected');});
-    if(vehEls[i]) vehEls[i].classList.add('selected');
-    setText(detailTitleEl, v.name+' — '+v.id);
+    var v=VEHICLES[i]; if(!v) return; state.selected=i; logDemo('Viewed '+v.name+' ('+v.id+') — '+v.status+', '+v.speed+' km/h (demo).');
+    renderFleet();
+    setText(detailTitleEl,v.name+' — '+v.id);
+    var eff=v.km>0?(v.km/Math.max(1,Math.round(v.km*0.11))).toFixed(1):'—';
     detailDlEl.innerHTML=
       '<dt>Driver</dt><dd>'+esc(v.driver)+'</dd>'+
       '<dt>Status</dt><dd>'+esc(v.status)+'</dd>'+
-      '<dt>Speed</dt><dd>'+v.speed+' km/h</dd>'+
+      '<dt>Speed</dt><dd>'+fmtSpeed(v.speed)+'</dd>'+
       '<dt>Location (demo)</dt><dd>'+esc(v.loc)+'</dd>'+
-      '<dt>Fuel</dt><dd>'+v.fuel+'%</dd>'+
-      '<dt>Kilometres today</dt><dd>'+v.km+' km</dd>'+
+      '<dt>Fuel</dt><dd>'+v.fuel+'%'+(v.fuel<50?' — LOW FUEL (demo)':'')+'</dd>'+
+      '<dt>Kilometres today</dt><dd>'+fmtKm(v.km)+'</dd>'+
+      '<dt>Odometer (demo)</dt><dd>'+v.odometer.toLocaleString('en-AU')+' km</dd>'+
+      '<dt>Fuel efficiency (demo)</dt><dd>'+eff+' km/L</dd>'+
+      '<dt>Next service in</dt><dd>'+fmtKm(v.serviceInKm)+'</dd>'+
       '<dt>Last trip (demo)</dt><dd>'+esc(v.lastTrip)+'</dd>';
   }
   function tick(){
     if(!running || document.hidden) return;
-    tickCount++;
-    POS.forEach(function(p,i){
-      p.x=Math.max(40,Math.min(760,p.x+(i%2?14:-10)));
-      p.y=Math.max(40,Math.min(380,p.y+(i%3?8:-6)));
-      if(p.x>=760||p.x<=40) p.x=120+i*80;
-    });
+    tickCount++; demoMinutes+=4;
+    POS.forEach(function(p,i){ p.x=Math.max(40,Math.min(760,p.x+(i%2?14:-10))); p.y=Math.max(40,Math.min(380,p.y+(i%3?8:-6))); if(p.x>=760||p.x<=40) p.x=120+i*80; });
     VEHICLES.forEach(function(v,i){ if(v.status==='Active'){ v.km+=1; v.speed=45+((tickCount+i*7)%20); } });
-    renderStats(); renderPins();
+    renderStats(); renderPins(); renderCharts(); if(state.selected!=null) showDetailSilent();
   }
-  document.getElementById('pauseBtn').addEventListener('click',function(){running=false; logDemo('Simulation paused (demo).');});
-  document.getElementById('resumeBtn').addEventListener('click',function(){running=true; logDemo('Simulation resumed (demo).');});
-  document.getElementById('clearLogBtn').addEventListener('click',function(){ var el=document.getElementById('demoLog'); if(el) el.innerHTML=''; logDemo('Demo log cleared (demo).'); });
-  function startTimer(){ if(timer===null && typeof setInterval==='function') timer=setInterval(tick,4000); }
+  function showDetailSilent(){ /* refresh detail numbers without re-logging or rebuilding fleet selection */
+    var v=VEHICLES[state.selected]; if(!v) return;
+    var dds=detailDlEl.querySelectorAll('dd'); if(dds.length>=8){ dds[2].textContent=fmtSpeed(v.speed); dds[5].textContent=fmtKm(v.km); }
+  }
+  function startTimer(){ if(timer===null && typeof setInterval==='function') timer=setInterval(tick,4000/state.speedMult); }
   function stopTimer(){ if(timer!==null){ clearInterval(timer); timer=null; } }
-  /* Perf v1.3: stop the simulation timer while the tab is hidden so a
-     background tab burns no CPU / battery; resume when visible again. */
-  document.addEventListener('visibilitychange',function(){
-    if(document.hidden) stopTimer(); else if(running) startTimer();
+  function restartTimer(){ stopTimer(); if(running) startTimer(); }
+  function resetSimulation(){
+    VEHICLES=JSON.parse(JSON.stringify(INITIAL_VEHICLES)); POS=JSON.parse(JSON.stringify(INITIAL_POS)); tickCount=0; demoMinutes=540;
+    buildPins(); renderPins(); renderStats(); renderFleet(); renderCharts(); showDetail(0); logDemo('Simulation reset to demo start (demo).');
+  }
+  function applyTheme(){ document.documentElement.setAttribute('data-theme',state.theme); var b=document.getElementById('themeBtn'); if(b){ b.textContent=state.theme==='dark'?'Light mode':'Dark mode'; b.setAttribute('aria-pressed',String(state.theme==='dark')); } }
+  function applyUnits(){ var b=document.getElementById('unitsBtn'); if(b){ b.textContent=state.units==='mi'?'Show kilometres':'Show miles'; b.setAttribute('aria-pressed',String(state.units==='mi')); } renderStats(); renderFleet(); renderTrips(); renderCharts(); showDetail(state.selected); }
+  /* Restore saved prefs (guarded) */
+  (function restore(){
+    var t=readStore('theme'); if(t==='dark'||t==='light') state.theme=t;
+    var u=readStore('units'); if(u==='mi'||u==='km') state.units=u;
+    var a=readStore('alerts'); if(a){ try{ var saved=JSON.parse(a); saved.forEach(function(s){ var al=ALERTS.find(function(x){return x.id===s.id;}); if(al) al.ack=!!s.ack; }); }catch(e){} }
+  })();
+  document.getElementById('pauseBtn').addEventListener('click',function(){running=false; stopTimer(); logDemo('Simulation paused (demo).'); renderStats();});
+  document.getElementById('resumeBtn').addEventListener('click',function(){running=true; logDemo('Simulation resumed (demo).'); renderStats(); startTimer();});
+  document.getElementById('stepBtn').addEventListener('click',function(){ var was=running; running=true; tick(); running=was; logDemo('Simulation stepped once (demo).'); });
+  document.getElementById('resetSimBtn').addEventListener('click',resetSimulation);
+  document.getElementById('speedSelect').addEventListener('change',function(e){ state.speedMult=+e.target.value||1; logDemo('Simulation speed set to '+state.speedMult+'× (demo).'); restartTimer(); renderStats(); });
+  document.getElementById('clearLogBtn').addEventListener('click',function(){ demoLogEl.innerHTML=''; logDemo('Demo log cleared (demo).'); });
+  document.getElementById('searchInput').addEventListener('input',function(e){ state.q=e.target.value; renderFleet(); });
+  document.getElementById('searchInput').addEventListener('keydown',function(e){ if(e.key==='Escape'){ e.target.value=''; state.q=''; renderFleet(); } });
+  document.getElementById('sortSelect').addEventListener('change',function(e){ state.sort=e.target.value; renderFleet(); });
+  document.getElementById('statusFilters').addEventListener('click',function(e){ var b=e.target.closest?e.target.closest('.chip'):null; if(!b) return; state.status=b.dataset.status; renderFleet(); });
+  document.getElementById('tripVehicle').addEventListener('change',function(e){ state.tripVehicle=e.target.value; renderTrips(); });
+  document.getElementById('tripSort').addEventListener('change',function(e){ state.tripSort=e.target.value; renderTrips(); });
+  document.getElementById('sortDistBtn').addEventListener('click',function(){ state.tripSort=state.tripSort==='dist-desc'?'dist-asc':'dist-desc'; document.getElementById('tripSort').value=state.tripSort; renderTrips(); });
+  document.getElementById('sortDurBtn').addEventListener('click',function(){ state.tripSort=state.tripSort==='dur-desc'?'dur-asc':'dur-desc'; document.getElementById('tripSort').value=state.tripSort; renderTrips(); });
+  document.getElementById('alertFilters').addEventListener('click',function(e){ var b=e.target.closest?e.target.closest('.chip'):null; if(!b) return; state.alertFilter=b.dataset.alertFilter; renderAlerts(); });
+  document.getElementById('clearAckBtn').addEventListener('click',function(){ ALERTS=ALERTS.filter(function(a){return !a.ack;}); logDemo('Acknowledged alerts cleared (demo).'); renderAlerts(); renderStats(); });
+  document.getElementById('exportCsvBtn').addEventListener('click',function(){
+    var csv=tripsCSV();
+    try{ var blob=new Blob([csv],{type:'text/csv'}); var url=URL.createObjectURL(blob); var a=document.createElement('a'); a.href=url; a.download='xgo-fleet-trips-demo.csv'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function(){URL.revokeObjectURL(url);},1000); }catch(e){}
+    logDemo('Exported '+filteredTrips().length+' demo trips as CSV (demo).');
   });
-  renderStats(); renderFleet(); buildPins(); renderPins(); renderTrips(); renderAlerts(); showDetail(0); logDemo('Demo log started — 6 demo vehicles, simulated positions only.');
-  window.__fleet={vehicles:VEHICLES,tick:tick,showDetail:showDetail,isRunning:function(){return running;},logDemo:logDemo};
+  document.getElementById('routeToggle').addEventListener('change',function(e){ state.showRoute=e.target.checked; renderRoute(); });
+  document.getElementById('labelsToggle').addEventListener('change',function(e){ state.showLabels=e.target.checked; document.querySelectorAll('.map-label').forEach(function(el){ el.style.display=state.showLabels?'':'none'; }); });
+  document.getElementById('themeBtn').addEventListener('click',function(){ state.theme=state.theme==='dark'?'light':'dark'; store('theme',state.theme); applyTheme(); logDemo('Theme set to '+state.theme+' (demo).'); });
+  document.getElementById('unitsBtn').addEventListener('click',function(){ state.units=state.units==='mi'?'km':'mi'; store('units',state.units); applyUnits(); logDemo('Units set to '+(state.units==='mi'?'miles':'kilometres')+' (demo).'); });
+  document.getElementById('resetDemoBtn').addEventListener('click',function(){
+    try{ localStorage.removeItem('xgo-fleet-theme'); localStorage.removeItem('xgo-fleet-units'); localStorage.removeItem('xgo-fleet-alerts'); }catch(e){}
+    state.theme='light'; state.units='km'; state.q=''; state.status='All'; state.sort='name'; state.tripVehicle='All'; state.tripSort='dist-desc'; state.alertFilter='Open';
+    ALERTS=JSON.parse(JSON.stringify(INITIAL_ALERTS));
+    var si=document.getElementById('searchInput'); if(si) si.value='';
+    applyTheme(); applyUnits(); resetSimulation(); renderAlerts(); renderTrips(); logDemo('Demo data reset (demo).');
+  });
+  document.addEventListener('visibilitychange',function(){ if(document.hidden) stopTimer(); else if(running) startTimer(); });
+  /* Trip vehicle filter options */
+  (function(){ var sel=document.getElementById('tripVehicle'); TRIPS.forEach(function(t){ var o=document.createElement('option'); o.value=t.vehicle; o.textContent=t.vehicle; sel.appendChild(o); }); })();
+  /* Google Maps background with drawn-map fallback */
+  var mapSource='google', gmapLoaded=false;
+  var gmapEl=document.getElementById('gmapEmbed'), mapStack=document.getElementById('mapStack'), mapSourceBtn=document.getElementById('mapSourceBtn');
+  function setMapSource(src){ mapSource=src; if(mapStack) mapStack.classList.toggle('map-drawn', src==='drawn'); if(mapSourceBtn) mapSourceBtn.textContent=src==='drawn'?'Use Google Maps':'Use drawn map'; }
+  if(gmapEl){ gmapEl.addEventListener('load',function(){ gmapLoaded=true; }); setTimeout(function(){ if(!gmapLoaded && mapSource==='google'){ setMapSource('drawn'); logDemo('Google Maps did not load — switched to drawn demo map (demo).'); } },6000); }
+  if(mapSourceBtn) mapSourceBtn.addEventListener('click',function(){ setMapSource(mapSource==='google'?'drawn':'google'); logDemo('Map background set to '+(mapSource==='google'?'Google Maps':'drawn demo map')+' (demo).'); });
+  applyTheme();
+  renderStats(); renderFleet(); buildPins(); renderPins(); renderTrips(); renderAlerts(); renderCharts(); showDetail(0); logDemo('Demo log started — 6 demo vehicles, simulated positions only.');
+  window.__fleet={vehicles:VEHICLES,tick:tick,showDetail:showDetail,isRunning:function(){return running;},logDemo:logDemo,state:state,alerts:ALERTS,trips:TRIPS,resetSimulation:resetSimulation,toggleAlert:toggleAlert,tripsCSV:tripsCSV,filteredVehicles:filteredVehicles,filteredTrips:filteredTrips,version:'100.0',mapSource:function(){return mapSource;},setMapSource:setMapSource};
   startTimer();
 })();
 </script>
