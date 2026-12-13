@@ -6,20 +6,23 @@
 <title>Xgo Fleet Tracker — Demo</title>
 <style>
   *{box-sizing:border-box}
-  body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;background:#f2f5f7;color:#1c2b33}
-  header{background:#0b3d5c;color:#fff;padding:20px 16px}
+  :root{--radius:16px;--shadow:0 6px 24px rgba(11,61,92,.10),0 1px 4px rgba(11,61,92,.08);--accent:#0b6e4f;--ink:#1c2b33;--muted:#5a6b73}
+  body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;background:linear-gradient(180deg,#eef4f7,#f2f5f7 240px);color:var(--ink);line-height:1.5;-webkit-text-size-adjust:100%}
+  header{background:linear-gradient(135deg,#0b3d5c,#0e5578);color:#fff;padding:16px}
+  .stat b,.veh b,td{font-variant-numeric:tabular-nums}
+  @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
   header .wrap{max-width:1100px;margin:0 auto}
   header h1{margin:0;font-size:28px}
   header p{margin:8px 0 0;opacity:.92;max-width:640px}
   .badge{display:inline-block;background:#7a5b00;color:#ffe08a;border:1px solid #a8871f;border-radius:999px;padding:4px 10px;font-size:12px;font-weight:700;margin-top:10px}
   main{max-width:1100px;margin:0 auto;padding:16px}
   .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:16px}
-  .stat{background:#fff;border:1px solid #dfe6ea;border-radius:12px;padding:14px}
+  .stat{background:rgba(255,255,255,.86);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid #dfe6ea;border-radius:var(--radius);padding:14px;box-shadow:var(--shadow)}
   .stat b{font-size:26px;display:block}
   .stat span{color:#5a6b73;font-size:13px}
   .grid{display:grid;grid-template-columns:1.4fr 1fr;gap:16px}
   @media(max-width:800px){.grid{grid-template-columns:1fr}}
-  .card{background:#fff;border:1px solid #dfe6ea;border-radius:12px;padding:16px;margin-bottom:16px}
+  .card{background:rgba(255,255,255,.86);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid #dfe6ea;border-radius:var(--radius);padding:16px;margin-bottom:16px;box-shadow:var(--shadow)}
   .card h2{margin:0 0 10px;font-size:18px}
   .map-wrap{background:#e8f1f6;border-radius:10px;padding:10px}
   svg{width:100%;height:auto;display:block}
@@ -39,7 +42,14 @@
   .alert.speed{background:#fdf3e7;border:1px solid #e8b25a}
   .alert.idle{background:#eef2f4;border:1px solid #b9c6cd}
   .alert.maint{background:#fdecec;border:1px solid #e8a0a0}
-  button{padding:10px 14px;border:0;border-radius:8px;background:#0b6e4f;color:#fff;font-size:15px;cursor:pointer}
+  button{padding:10px 14px;min-height:44px;border:0;border-radius:12px;background:#0b6e4f;color:#fff;font-size:15px;cursor:pointer}
+  button:focus-visible,.veh:focus-visible{outline:3px solid #0b6e4f;outline-offset:2px}
+  .demo-log{list-style:none;margin:0;padding:0;font-size:13px}
+  .demo-log li{padding:8px 0;border-bottom:1px solid #e6ebee;display:flex;gap:8px}
+  .demo-log li:last-child{border-bottom:0}
+  .demo-log time{color:var(--muted);font-variant-numeric:tabular-nums;flex:none}
+  .log-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+  .log-head button{min-height:36px;padding:6px 12px;font-size:13px}
   button.secondary{background:#eef2f4;color:#1c2b33;border:1px solid #c8d3d8}
   footer{max-width:1100px;margin:0 auto;padding:0 16px 24px;color:#5a6b73;font-size:13px}
   .note{font-size:13px;color:#5a6b73}
@@ -47,7 +57,7 @@
 </head>
 <body>
 <header><div class="wrap">
-  <h1>Xgo Fleet Tracker</h1>
+  <h1><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true" style="vertical-align:-5px"><path d="M3 7h11v8H3zM14 10h4l3 3v2h-7z"/><circle cx="7" cy="17" r="1.8"/><circle cx="17" cy="17" r="1.8"/></svg> Xgo Fleet Tracker <span style="font-size:13px;font-weight:600;opacity:.85">v1.2</span></h1>
   <p>Track your fleet, simply. See where your demo vehicles are, how they're travelling, and what needs attention — all in one clean view.</p>
   <span class="badge">DEMO DATA ONLY — no real GPS, no real vehicle tracking, no live data</span>
 </div></header>
@@ -103,11 +113,16 @@
         <h2>Alerts — demo</h2>
         <div id="alerts"></div>
       </div>
+      <div class="card" aria-label="Demo log">
+        <div class="log-head"><h2 style="margin:0">Demo log</h2><button id="clearLogBtn" class="secondary" type="button">Clear demo log</button></div>
+        <p class="note" style="margin:6px 0 8px">Demo log &middot; simulated entries only &mdash; invented fleet events, not real tracking. Newest first, kept to the latest 8.</p>
+        <ul class="demo-log" id="demoLog"></ul>
+      </div>
     </div>
   </div>
-  <p class="note">Xgo Fleet Tracker v1.0 — demo only. No real GPS, no real vehicle tracking, no live data, and no location of any real person or vehicle is shown or stored.</p>
+  <p class="note">Xgo Fleet Tracker v1.2 — demo only. No real GPS, no real vehicle tracking, no live data, and no location of any real person or vehicle is shown or stored.</p>
 </main>
-<footer>Built as an original Xgo demo inspired by fleet-tracking dashboards. No Geotab branding, logos, text or assets copied. All vehicles, drivers, locations, trips and alerts are invented examples.</footer>
+<footer>Privacy: this demo runs entirely in your browser &mdash; no account, no server, no location is sent or stored anywhere.<br>Built as an original Xgo demo inspired by fleet-tracking dashboards. No third-party branding, logos, text or assets copied. All vehicles, drivers, locations, trips and alerts are invented examples.</footer>
 <script>
 (function(){
   var VEHICLES=[
@@ -135,6 +150,16 @@
     {x:120,y:120},{x:320,y:280},{x:200,y:200},{x:560,y:120},{x:200,y:200},{x:340,y:280}
   ];
   var running=true, tickCount=0;
+  var demoLogEl=null;
+  function logDemo(msg){
+    demoLogEl=document.getElementById('demoLog'); if(!demoLogEl) return;
+    var li=document.createElement('li');
+    var tm=document.createElement('time'); tm.textContent=new Date().toLocaleTimeString('en-AU');
+    var sp=document.createElement('span'); sp.textContent=msg;
+    li.appendChild(tm); li.appendChild(sp);
+    demoLogEl.insertBefore(li, demoLogEl.firstChild);
+    while(demoLogEl.children.length>8) demoLogEl.removeChild(demoLogEl.lastChild);
+  }
   function esc(s){return String(s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];});}
   function renderStats(){
     var active=VEHICLES.filter(function(v){return v.status==='Active';}).length;
@@ -179,7 +204,7 @@
     }).join('');
   }
   function showDetail(i){
-    var v=VEHICLES[i]; if(!v) return;
+    var v=VEHICLES[i]; if(!v) return; logDemo('Viewed '+v.name+' ('+v.id+') — '+v.status+', '+v.speed+' km/h (demo).');
     document.querySelectorAll('.veh').forEach(function(el){el.classList.remove('selected');});
     var row=document.querySelector('.veh[data-idx="'+i+'"]'); if(row) row.classList.add('selected');
     document.getElementById('detailTitle').textContent=v.name+' — '+v.id;
@@ -203,10 +228,11 @@
     VEHICLES.forEach(function(v,i){ if(v.status==='Active'){ v.km+=1; v.speed=45+((tickCount+i*7)%20); } });
     renderStats(); renderPins();
   }
-  document.getElementById('pauseBtn').addEventListener('click',function(){running=false;});
-  document.getElementById('resumeBtn').addEventListener('click',function(){running=true;});
-  renderStats(); renderFleet(); renderPins(); renderTrips(); renderAlerts(); showDetail(0);
-  window.__fleet={vehicles:VEHICLES,tick:tick,showDetail:showDetail,isRunning:function(){return running;}};
+  document.getElementById('pauseBtn').addEventListener('click',function(){running=false; logDemo('Simulation paused (demo).');});
+  document.getElementById('resumeBtn').addEventListener('click',function(){running=true; logDemo('Simulation resumed (demo).');});
+  document.getElementById('clearLogBtn').addEventListener('click',function(){ var el=document.getElementById('demoLog'); if(el) el.innerHTML=''; logDemo('Demo log cleared (demo).'); });
+  renderStats(); renderFleet(); renderPins(); renderTrips(); renderAlerts(); showDetail(0); logDemo('Demo log started — 6 demo vehicles, simulated positions only.');
+  window.__fleet={vehicles:VEHICLES,tick:tick,showDetail:showDetail,isRunning:function(){return running;},logDemo:logDemo};
   if(typeof setInterval==='function'){ setInterval(tick,4000); }
 })();
 </script>
